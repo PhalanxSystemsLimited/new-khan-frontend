@@ -19,6 +19,21 @@ import ExtraDepartureForm from "./ExtraDepartureForm";
 import { aisleIndex } from "../../booking/seatRules";
 import { SteeringIcon } from "../../booking/SeatMap";
 import { AddLoadWindow } from "./LoadSlips";
+import { isAndroid, printMode, printTicketRawbt, setPrintMode } from "../escpos";
+
+/**
+ * Prints a sold ticket on the phone's Bluetooth printer (RawBT): the booking's full details (seats, payments, QR
+ * link) are read, then handed to RawBT. A failure never touches the sale; the clerk presses Reprint.
+ */
+async function printOnBluetooth(bookingId) {
+  try {
+    printTicketRawbt(await adminApi.booking(bookingId));
+    return true;
+  } catch {
+    await act(() => Promise.reject(new Error("The ticket could not be sent to the printer. Check the printer is on, then press Reprint.")));
+    return false;
+  }
+}
 
 const TZ = "Asia/Karachi";
 const time = (v) => (v ? new Date(v).toLocaleTimeString("en-GB", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).toLowerCase() : "–");
@@ -155,6 +170,7 @@ function SoldBar({ onUndone }) {
     return () => clearInterval(t);
   }, [sale]);
   if (!sale) return null;
+  const bluetooth = printMode() === "rawbt";
   const left = Math.max(0, Math.ceil((sale.soldAt + UNDO_MS - now) / 1000));
   const close = () => { saveLastSale(null); setSale(null); };
   const undo = async () => {
@@ -169,8 +185,13 @@ function SoldBar({ onUndone }) {
       <p className="text-base">
         <b>Ticket {sale.pnr} sold</b> · {sale.seats} seat{sale.seats === 1 ? "" : "s"} · <b>Rs {money(sale.total)}</b> cash
       </p>
+      {bluetooth && <p className="text-xs text-green-900 sm:hidden">Nothing printed? Check the printer is on, then press Reprint.</p>}
       <div className="grid grid-cols-2 gap-2 sm:flex">
-        <Link className="btn btn-ghost !min-h-11 !px-4 !py-1 text-sm" to={`/admin/ticket/${sale.id}?print=1`}>Reprint</Link>
+        {bluetooth ? (
+          <Btn className="!min-h-11" onClick={() => printOnBluetooth(sale.id)}>Reprint</Btn>
+        ) : (
+          <Link className="btn btn-ghost !min-h-11 !px-4 !py-1 text-sm" to={`/admin/ticket/${sale.id}?print=1`}>Reprint</Link>
+        )}
         {left > 0 ? (
           <Btn className="!min-h-11 border-red-700 text-red-800" disabled={busy} onClick={undo}>Undo ({left}s)</Btn>
         ) : (
@@ -248,13 +269,13 @@ export function CounterScreen({ me }) {
               options={[{ value: "", label: "— choose —" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
           </div>
         )}
-        <div className="max-sm:min-w-[8.5rem] max-sm:flex-1">
+        <div className="max-sm:min-w-[7.5rem] max-sm:flex-1">
           <Label htmlFor="ct-d">Date</Label>
           <Input id="ct-d" type="date" value={date} onChange={(e) => setDate(e.target.value || pkDate())} />
         </div>
-        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={() => setDate(pkDate())}>Today</Btn>
-        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={() => setDate(pkDate(1))}>Tomorrow</Btn>
-        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={deps.reload}>Refresh</Btn>
+        <Btn className="max-sm:shrink-0 max-sm:px-2.5 max-sm:text-xs" onClick={() => setDate(pkDate())}>Today</Btn>
+        <Btn className="max-sm:shrink-0 max-sm:px-2.5 max-sm:text-xs" onClick={() => setDate(pkDate(1))}>Tomorrow</Btn>
+        <Btn className="max-sm:shrink-0 max-sm:px-2.5 max-sm:text-xs" onClick={deps.reload}>Refresh</Btn>
       </Filters>
       <ErrorNote err={deps.err} onRetry={deps.reload} />
       {me.role !== "agent" && !terminalId && <p className="text-sm text-mute">Choose a terminal.</p>}
@@ -296,8 +317,16 @@ export function CounterScreen({ me }) {
           trip={selling}
           startCity={destCity}
           onClose={() => setSelling(null)}
-          // Sold: straight to the ticket, which prints itself; the "sold" bar (Reprint, Undo) waits on the counter.
-          onSold={(b) => { setSelling(null); navigate(`/admin/ticket/${b.id}?print=1`); }}
+          // Sold. Bluetooth printer (RawBT) on this phone: printed from here, the clerk stays on the counter. Otherwise
+          // straight to the ticket, which prints itself. Either way the "sold" bar (Reprint, Undo) is on the counter.
+          onSold={(b) => {
+            setSelling(null);
+            if (printMode() === "rawbt") {
+              setSoldKey((k) => k + 1);
+              deps.reload();
+              printOnBluetooth(b.id);
+            } else navigate(`/admin/ticket/${b.id}?print=1`);
+          }}
         />
       )}
       {addingLoad && <AddLoadWindow onClose={() => setAddingLoad(false)} />}
@@ -415,13 +444,13 @@ export function CargoScreen({ me }) {
               options={[{ value: "", label: "— choose —" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
           </div>
         )}
-        <div className="max-sm:min-w-[8.5rem] max-sm:flex-1">
+        <div className="max-sm:min-w-[7.5rem] max-sm:flex-1">
           <Label htmlFor="cg-d">Date</Label>
           <Input id="cg-d" type="date" value={date} onChange={(e) => setDate(e.target.value || pkDate())} />
         </div>
-        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={() => setDate(pkDate())}>Today</Btn>
-        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={() => setDate(pkDate(1))}>Tomorrow</Btn>
-        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={deps.reload}>Refresh</Btn>
+        <Btn className="max-sm:shrink-0 max-sm:px-2.5 max-sm:text-xs" onClick={() => setDate(pkDate())}>Today</Btn>
+        <Btn className="max-sm:shrink-0 max-sm:px-2.5 max-sm:text-xs" onClick={() => setDate(pkDate(1))}>Tomorrow</Btn>
+        <Btn className="max-sm:shrink-0 max-sm:px-2.5 max-sm:text-xs" onClick={deps.reload}>Refresh</Btn>
       </Filters>
       <ErrorNote err={deps.err} onRetry={deps.reload} />
       {!own && !terminalId && <p className="text-sm text-mute">Choose a terminal.</p>}
@@ -779,12 +808,17 @@ function QuickSale({ trip, startCity, onClose, onSold }) {
 }
 
 /** The paper width last chosen on this device (80 or 58 mm), so a ticket printed straight after a sale uses it. */
+/**
+ * Paper: 57/58 mm rolls (the counters' MPT-II printers: 48 mm actually printed) unless this device chose 80 mm.
+ * `page`: the paper; `body`: the printed width; `side`: the page margin left and right.
+ */
 const PAPER_KEY = "nk-ticket-paper";
+const PAPER = { 58: { body: 48, side: 5 }, 80: { body: 74, side: 3 } };
 const savedPaper = () => {
   try {
-    return Number(localStorage.getItem(PAPER_KEY)) === 58 ? 58 : 80;
+    return Number(localStorage.getItem(PAPER_KEY)) === 80 ? 80 : 58;
   } catch {
-    return 80;
+    return 58;
   }
 };
 
@@ -811,14 +845,20 @@ export function TicketPrint() {
   };
   useEffect(() => {
     const s = document.createElement("style");
-    s.textContent = `@page { size: ${width}mm auto; margin: 3mm; } @media print { body { background: #fff !important; } .slip-tools { display: none !important; } }`;
+    s.textContent = `@page { size: ${width}mm auto; margin: 3mm ${PAPER[width].side}mm; } @media print { body { background: #fff !important; } .slip-tools { display: none !important; } }`;
     document.head.appendChild(s);
     return () => s.remove();
   }, [width]);
+  // How this device prints: its own print window, or the Bluetooth printer through RawBT (Android phones).
+  const [mode, setModeState] = useState(printMode);
+  const setMode = (m) => { setPrintMode(m); setModeState(m); };
+  const bluetooth = mode === "rawbt";
+  const printNow = () => (bluetooth ? printTicketRawbt(b.data) : window.print());
   const printed = useRef(false);
   const loaded = Boolean(b.data);
   useEffect(() => {
-    if (!autoPrint || !loaded || printed.current) return undefined;
+    // Bluetooth: printing has to start from a tap (Android), so the clerk presses Print.
+    if (!autoPrint || !loaded || printed.current || printMode() === "rawbt") return undefined;
     printed.current = true;
     const touch = window.matchMedia?.("(pointer: coarse)").matches;
     const back = () => navigate("/admin/counter", { replace: true });
@@ -842,10 +882,21 @@ export function TicketPrint() {
         {autoPrint && (
           <Link to="/admin/counter" replace className="btn btn-gold order-first !min-h-12 w-full text-base">Back to counter</Link>
         )}
-        <Select aria-label="Paper width" className="!w-auto" value={width} onChange={(e) => setWidth(Number(e.target.value))} options={[{ value: 80, label: "80 mm paper" }, { value: 58, label: "58 mm paper" }]} />
-        <Btn kind={autoPrint ? "ghost" : "primary"} className="min-h-11" onClick={() => window.print()}>{autoPrint ? "Print again" : "Print ticket"}</Btn>
+        {(isAndroid() || bluetooth) && (
+          <Select aria-label="Print with" className="!w-full" value={mode} onChange={(e) => setMode(e.target.value)}
+            options={[{ value: "screen", label: "Print with: this phone's print screen" }, { value: "rawbt", label: "Print with: Bluetooth printer (RawBT app)" }]} />
+        )}
+        {!bluetooth && (
+          <Select aria-label="Paper width" className="!w-auto" value={width} onChange={(e) => setWidth(Number(e.target.value))} options={[{ value: 58, label: "57/58 mm paper" }, { value: 80, label: "80 mm paper" }]} />
+        )}
+        <Btn kind={autoPrint && !bluetooth ? "ghost" : "primary"} className="min-h-11" onClick={printNow}>{autoPrint && !bluetooth ? "Print again" : "Print ticket"}</Btn>
+        {bluetooth && (
+          <p className="w-full text-center text-xs text-neutral-700">
+            Prints on the Bluetooth printer through the RawBT app (57/58 mm). After this, tickets sold on this phone print by themselves.
+          </p>
+        )}
       </div>
-      <div className="mx-auto bg-white p-2 font-mono text-black print:p-0" style={{ width: `${width - 6}mm`, fontSize: width === 58 ? "8.5pt" : "10pt", lineHeight: 1.35 }}>
+      <div className="mx-auto bg-white p-2 font-mono text-black print:p-0" style={{ width: `${PAPER[width].body}mm`, fontSize: width === 58 ? "8pt" : "10pt", lineHeight: 1.35 }}>
         <div className="text-center">
           <div className="font-bold">NEW KHAN ROAD RUNNERS</div>
           <div className="font-bold">Bus ticket</div>
