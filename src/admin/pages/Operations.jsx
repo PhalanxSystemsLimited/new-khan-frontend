@@ -117,7 +117,7 @@ function ManifestModal({ trip, onClose }) {
         </div>
       </div>
       <ErrorNote err={m.err} onRetry={m.reload} />
-      <Table
+      <Table cardsOnPhone
         rows={m.data}
         loading={m.loading}
         rowKey={(r) => r.ticketId}
@@ -345,7 +345,7 @@ export function Trips({ me, isAdmin, isManager }) {
           Showing buses boarding at <b className="text-black">{myCity}</b>. Buses ending here are on the <Link to="/admin/counter">Counter</Link> screen, under Arriving here.
         </p>
       )}
-      <Table
+      <Table cardsOnPhone
         loading={trips.loading}
         rows={trips.data}
         numbered={{ noun: ["trip", "trips"] }}
@@ -845,7 +845,7 @@ export function Bookings({ me, isAdmin, isManager }) {
       {!counter && scope && !scope.allTerminals && <p className="mb-2 text-sm text-mute" data-scope>Showing bookings boarding at the chosen terminal.</p>}
       <p className="mb-2 text-xs text-mute">Type the mobile number as 0300 1234567 (11 digits; the space is added for you). A number pasted as +92 300 1234567 is changed to that form.</p>
       <ErrorNote err={list.err} onRetry={list.reload} />
-      <Table
+      <Table cardsOnPhone
         loading={list.loading}
         rows={list.data?.data}
         numbered={{ noun: ["booking", "bookings"], pagination: list.data?.pagination }}

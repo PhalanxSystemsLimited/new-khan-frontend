@@ -105,7 +105,7 @@ export function TripVouchers() {
       </div>
       <ErrorNote err={list.err} onRetry={list.reload} />
       {tab === "trips" ? (
-        <Table
+        <Table cardsOnPhone
           loading={trips.loading}
           rows={trips.data?.data}
           numbered={{ noun: ["trip", "trips"], pagination: trips.data?.pagination }}
@@ -121,7 +121,7 @@ export function TripVouchers() {
           ]}
         />
       ) : (
-        <Table
+        <Table cardsOnPhone
           loading={issued.loading}
           rows={issued.data?.data}
           numbered={{ noun: ["voucher", "vouchers"], pagination: issued.data?.pagination }}
@@ -403,7 +403,7 @@ export function TripVoucherDetail({ isManager }) {
             options={[{ value: "", label: "All boarding terminals" }, ...terminals.map((t) => ({ value: String(t.stopId), label: `Boarding at ${t.city}` }))]} />
         }
       >
-        <Table
+        <Table cardsOnPhone
           rows={shown}
           rowKey={(p) => p.ticketId}
           empty="No paid passengers."

@@ -11,7 +11,7 @@
 import { CnicInput, PhoneInput, phoneMessage } from "../../components/PatternFields";
 import { CNIC_MESSAGES, cnicProblem, formatCnic } from "../../lib/cnic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { adminApi } from "../api";
 import { act, Badge, Btn, ErrorNote, Filters, Input, Label, Modal, Page, pkDate, Section, Select, SkeletonBar, SkeletonCards, StatusBadge, Table, useConfirm, useLoad } from "../ui";
 import { CargoLoadWindow } from "./CargoLists";
@@ -47,10 +47,144 @@ function useEvery(fn, ms) {
   }, [fn, ms]);
 }
 
+/* ------------------------------------------------------------------ destination pills */
+
+/** A value kept for this browser tab (sessionStorage), so a refresh or a trip to the ticket page keeps it. */
+function useTabState(key, initial) {
+  const [v, setV] = useState(() => {
+    try {
+      return sessionStorage.getItem(key) ?? initial;
+    } catch {
+      return initial;
+    }
+  });
+  const set = useCallback((x) => {
+    setV(x);
+    try {
+      if (x) sessionStorage.setItem(key, x);
+      else sessionStorage.removeItem(key);
+    } catch {
+      /* private window: kept for this page only */
+    }
+  }, [key]);
+  return [v, set];
+}
+
+/** The day shown on the Counter / Cargo screen, kept for this tab (so printing a ticket for tomorrow comes back to
+ *  tomorrow). On opening, a kept day that has gone by is replaced by today; an earlier day can still be chosen. */
+function useScreenDate(key) {
+  const [v, setV] = useState(() => {
+    let s = null;
+    try {
+      s = sessionStorage.getItem(key);
+    } catch {
+      /* nothing kept */
+    }
+    return s && s >= pkDate() ? s : pkDate();
+  });
+  const set = useCallback((x) => {
+    setV(x);
+    try {
+      sessionStorage.setItem(key, x);
+    } catch {
+      /* kept for this page only */
+    }
+  }, [key]);
+  return [v, set];
+}
+
+/**
+ * "All · Islamabad · DI Khan · Multan": shows only the buses going to one city. `citiesOf(bus)` lists the cities a
+ * bus can take someone to from here, so a bus via Sargodha shows under Sargodha too. The chosen city stays chosen
+ * even on a day with no bus to it (then the list says so).
+ */
+function DestinationPills({ buses, citiesOf, value, onChange, idPrefix }) {
+  const counts = useMemo(() => {
+    const m = new Map();
+    for (const b of buses) for (const c of new Set(citiesOf(b))) m.set(c, (m.get(c) ?? 0) + 1);
+    if (value && !m.has(value)) m.set(value, 0);
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [buses, citiesOf, value]);
+  if (!counts.length) return null;
+  const pill = (key, label, n, on) => (
+    <button key={key} type="button" aria-pressed={on} onClick={() => onChange(key === "" ? "" : key)}
+      className={`shrink-0 rounded-full border-2 px-4 py-2 text-sm font-bold whitespace-nowrap ${on ? "border-black bg-black text-white" : "border-black bg-white text-black hover:bg-neutral-100"}`}>
+      {label} <span className={on ? "text-white/80" : "text-neutral-500"}>({n})</span>
+    </button>
+  );
+  return (
+    <div role="group" aria-label="Going to" id={`${idPrefix}-pills`} className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+      {pill("", "All", buses.length, !value)}
+      {counts.map(([c, n]) => pill(c, c, n, value === c))}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ counter officer */
 
+/** The sale just made at this counter (this tab), for the "sold" bar: Reprint, and Undo for 2 minutes. */
+const LAST_SALE_KEY = "nk-last-sale";
+const UNDO_MS = 2 * 60_000;
+function readLastSale() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(LAST_SALE_KEY) ?? "null");
+    return s && Date.now() - s.soldAt < 10 * 60_000 ? s : null;
+  } catch {
+    return null;
+  }
+}
+function saveLastSale(s) {
+  try {
+    if (s) sessionStorage.setItem(LAST_SALE_KEY, JSON.stringify(s));
+    else sessionStorage.removeItem(LAST_SALE_KEY);
+  } catch {
+    /* nothing kept: the bar is simply not shown */
+  }
+}
+
+/** Green bar after a sale: what was sold, Reprint, and Undo while it is still allowed (2 minutes). */
+function SoldBar({ onUndone }) {
+  const [sale, setSale] = useState(readLastSale);
+  const [now, setNow] = useState(Date.now());
+  const [busy, setBusy] = useState(false);
+  const [ask, confirmNode] = useConfirm();
+  useEffect(() => {
+    if (!sale) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [sale]);
+  if (!sale) return null;
+  const left = Math.max(0, Math.ceil((sale.soldAt + UNDO_MS - now) / 1000));
+  const close = () => { saveLastSale(null); setSale(null); };
+  const undo = async () => {
+    if (!(await ask(`Undo the sale of ${sale.pnr}?`, `The ticket is cancelled and the seats are free again. Hand back Rs ${money(sale.total)} cash to the customer.`, { confirm: "Yes, undo the sale" }))) return;
+    setBusy(true);
+    const ok = await act(() => adminApi.undoSale(sale.id), "Sale undone", `Hand back Rs ${money(sale.total)} cash.`);
+    setBusy(false);
+    if (ok) { close(); onUndone(); }
+  };
+  return (
+    <div role="status" className="mb-3 flex flex-col gap-2 rounded-2xl border-2 border-green-700 bg-green-50 p-3 text-green-950 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-base">
+        <b>Ticket {sale.pnr} sold</b> · {sale.seats} seat{sale.seats === 1 ? "" : "s"} · <b>Rs {money(sale.total)}</b> cash
+      </p>
+      <div className="grid grid-cols-2 gap-2 sm:flex">
+        <Link className="btn btn-ghost !min-h-11 !px-4 !py-1 text-sm" to={`/admin/ticket/${sale.id}?print=1`}>Reprint</Link>
+        {left > 0 ? (
+          <Btn className="!min-h-11 border-red-700 text-red-800" disabled={busy} onClick={undo}>Undo ({Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")})</Btn>
+        ) : (
+          <Btn className="!min-h-11" onClick={close}>Close</Btn>
+        )}
+      </div>
+      {confirmNode}
+    </div>
+  );
+}
+
 export function CounterScreen({ me }) {
-  const [date, setDate] = useState(pkDate());
+  const navigate = useNavigate();
+  const [destCity, setDestCity] = useTabState("nk-counter-dest", "");
+  const [date, setDate] = useScreenDate("nk-counter-date");
   const locs = useLoad(() => (me.role === "agent" ? Promise.resolve(null) : adminApi.locations()), [me.role]);
   const [terminalId, setTerminalId] = useState(me.terminalId ?? "");
   const deps = useLoad(
@@ -77,17 +211,23 @@ export function CounterScreen({ me }) {
   // here yet) are the main list; "left" and "arriving" are folded below; "passing" (drop-off only) is not shown.
   const past = d ? d.date < d.today : false;
   const all = d?.departures ?? [];
-  const main = all.filter((t) => t.section === "upcoming" || t.section === "late" || (past && t.section === "left"));
-  const left = past ? [] : all.filter((t) => t.section === "left");
+  const mainAll = all.filter((t) => t.section === "upcoming" || t.section === "late" || (past && t.section === "left"));
+  const leftAll = past ? [] : all.filter((t) => t.section === "left");
+  // Destination pills: the cities a ticket can be sold to on that bus from here.
+  const citiesOf = useCallback((t) => (t.destinations ?? []).map((x) => x.city), []);
+  const going = (t) => !destCity || citiesOf(t).includes(destCity);
+  const main = mainAll.filter(going);
+  const left = leftAll.filter(going);
   const arriving = all.filter((t) => t.section === "arriving");
   const card = (t) => (
     <DepartureCard key={`${t.tripId}-${t.stopId}`} t={t} date={d.date} onSell={setSelling} onArrived={arrived} />
   );
+  const [soldKey, setSoldKey] = useState(0); // re-reads the "sold" bar after an Undo
 
   return (
     <Page
       title={d ? `Counter · ${d.terminal.city}` : "Counter"}
-      intro="Buses leaving your terminal, from now on. Sell tickets until the voucher is generated, then print the voucher for the conductor. Buses ending here are under Arriving here."
+      intro="Buses leaving your terminal. Choose a city to see only its buses. Sell tickets until the voucher is generated, then print the voucher for the conductor."
       actions={
         <>
           <Btn onClick={() => setAddingLoad(true)}>+ Add load</Btn>
@@ -95,6 +235,7 @@ export function CounterScreen({ me }) {
         </>
       }
     >
+      <SoldBar key={soldKey} onUndone={() => { setSoldKey((k) => k + 1); deps.reload(); }} />
       <Filters>
         {me.role !== "agent" && (
           <div>
@@ -118,9 +259,12 @@ export function CounterScreen({ me }) {
           This day has passed: shown for reference. Tickets can no longer be sold on these buses.
         </p>
       )}
+      {d && <DestinationPills buses={[...mainAll, ...leftAll]} citiesOf={citiesOf} value={destCity} onChange={setDestCity} idPrefix="ct" />}
       {d && main.length === 0 && (
         <p className="rounded-xl border border-dashed border-neutral-400 p-4 text-sm text-mute">
-          {d.date === d.today
+          {destCity && mainAll.length > 0 ? (
+            <>No bus to {destCity} {d.date === d.today ? "for the rest of today" : "on this day"}.{" "}<button type="button" className="font-bold underline" onClick={() => setDestCity("")}>Show all buses</button></>
+          ) : d.date === d.today
             ? <>No more departures from {d.terminal.city} today.{" "}<button type="button" className="font-bold underline" onClick={() => setDate(pkDate(1))}>See tomorrow</button></>
             : `No departures from ${d.terminal.city} on this day.`}
         </p>
@@ -143,7 +287,15 @@ export function CounterScreen({ me }) {
           <div className="mt-3 grid gap-3">{arriving.map(card)}</div>
         </details>
       )}
-      {selling && <QuickSale trip={selling} onClose={() => setSelling(null)} onSold={() => { setSelling(null); deps.reload(); }} />}
+      {selling && (
+        <QuickSale
+          trip={selling}
+          startCity={destCity}
+          onClose={() => setSelling(null)}
+          // Sold: straight to the ticket, which prints itself; the "sold" bar (Reprint, Undo) waits on the counter.
+          onSold={(b) => { setSelling(null); navigate(`/admin/ticket/${b.id}?print=1`); }}
+        />
+      )}
       {addingLoad && <AddLoadWindow onClose={() => setAddingLoad(false)} />}
       {addingExtra && <ExtraDepartureForm terminalId={me.role === "agent" ? undefined : terminalId} onClose={() => setAddingExtra(false)} onCreated={deps.reload} />}
       {confirmNode}
@@ -156,7 +308,8 @@ function DepartureCard({ t, date, onSell, onArrived }) {
   const late = t.section === "late";
   return (
     <div className={`rounded-2xl border-2 bg-white p-4 ${late && t.canSell ? "border-red-600" : t.canSell ? "border-black" : "border-neutral-300"}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Phone: one column, seats and full-width buttons under the bus. Wider screens: buttons on the right. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div>
           <p className="text-2xl font-extrabold">
             {time(t.hereAt)} {t.delayMinutes > 0 && <Badge tone="amber">+{t.delayMinutes} min</Badge>}
@@ -179,15 +332,15 @@ function DepartureCard({ t, date, onSell, onArrived }) {
             {t.endsHere && <Badge>ends here</Badge>}
           </div>
         </div>
-        <div className="text-end">
+        <div className="sm:text-end">
           {t.boardsHere && <p className="text-3xl font-extrabold">{t.seatsLeft}<span className="text-base font-semibold text-mute"> / {t.seats} seats left</span></p>}
-          <div className="mt-2 flex flex-wrap justify-end gap-2">
-            {t.canSell && <Btn kind="primary" disabled={t.seatsLeft === 0} onClick={() => onSell(t)}>Sell ticket</Btn>}
+          <div className="mt-2 grid gap-2 sm:flex sm:flex-wrap sm:justify-end">
+            {t.canSell && <Btn kind="primary" className="max-sm:min-h-12 max-sm:text-base" disabled={t.seatsLeft === 0} onClick={() => onSell(t)}>Sell ticket</Btn>}
             {t.busConfirmed === false && t.startsHere && ["scheduled", "delayed", "boarding"].includes(t.status) && (
-              <Link className="btn btn-ghost !min-h-10 !px-4 !py-1 text-sm" to={`/admin/trips?date=${dayKey(t.hereAt)}`}>Confirm bus & crew</Link>
+              <Link className="btn btn-ghost !min-h-11 !px-4 !py-1 text-sm" to={`/admin/trips?date=${dayKey(t.hereAt)}`}>Confirm bus & crew</Link>
             )}
-            {t.boardsHere && <Link className="btn btn-ghost !min-h-10 !px-4 !py-1 text-sm" to={`/admin/trip-vouchers/${t.tripId}`}>{t.voucher ? "Voucher & passengers" : "Generate voucher"}</Link>}
-            {t.endsHere && t.status === "departed" && <Btn kind="ok" onClick={() => onArrived(t)}>Arrived</Btn>}
+            {t.boardsHere && <Link className="btn btn-ghost !min-h-11 !px-4 !py-1 text-sm" to={`/admin/trip-vouchers/${t.tripId}`}>{t.voucher ? "Voucher & passengers" : "Generate voucher"}</Link>}
+            {t.endsHere && t.status === "departed" && <Btn kind="ok" className="max-sm:min-h-12" onClick={() => onArrived(t)}>Arrived</Btn>}
           </div>
         </div>
       </div>
@@ -204,7 +357,7 @@ function DepartureCard({ t, date, onSell, onArrived }) {
  */
 export function CargoScreen({ me }) {
   const own = me.role === "cargo";
-  const [date, setDate] = useState(pkDate());
+  const [date, setDate] = useScreenDate("nk-cargo-date");
   const locs = useLoad(() => (own ? Promise.resolve(null) : adminApi.locations()), [own]);
   const [terminalId, setTerminalId] = useState(me.terminalId ?? "");
   const deps = useLoad(
@@ -217,8 +370,14 @@ export function CargoScreen({ me }) {
   const past = d ? d.date < d.today : false;
   // Only buses that can take cargo from here (a boarding point that is not the bus's last stop).
   const all = (d?.departures ?? []).filter((t) => t.cargo);
-  const main = all.filter((t) => t.section === "upcoming" || t.section === "late" || (past && t.section === "left"));
-  const left = past ? [] : all.filter((t) => t.section === "left");
+  const mainAll = all.filter((t) => t.section === "upcoming" || t.section === "late" || (past && t.section === "left"));
+  const leftAll = past ? [] : all.filter((t) => t.section === "left");
+  // Destination pills: every city the bus drops at after here (parcels need no fare).
+  const [destCity, setDestCity] = useTabState("nk-cargo-dest", "");
+  const citiesOf = useCallback((t) => t.goesTo ?? (t.destinations ?? []).map((x) => x.city), []);
+  const going = (t) => !destCity || citiesOf(t).includes(destCity);
+  const main = mainAll.filter(going);
+  const left = leftAll.filter(going);
   const card = (t) => <CargoCard key={`${t.tripId}-${t.stopId}`} t={t} date={d.date} onOpen={setLoading} />;
 
   return (
@@ -267,9 +426,12 @@ export function CargoScreen({ me }) {
           This day has passed: shown for reference. Cargo can no longer be loaded on these buses.
         </p>
       )}
+      {d && <DestinationPills buses={[...mainAll, ...leftAll]} citiesOf={citiesOf} value={destCity} onChange={setDestCity} idPrefix="cg" />}
       {d && main.length === 0 && (
         <p className="rounded-xl border border-dashed border-neutral-400 p-4 text-sm text-mute">
-          {d.date === d.today
+          {destCity && mainAll.length > 0
+            ? <>No bus taking cargo to {destCity} {d.date === d.today ? "for the rest of today" : "on this day"}.{" "}<button type="button" className="font-bold underline" onClick={() => setDestCity("")}>Show all buses</button></>
+            : d.date === d.today
             ? <>No more buses taking cargo from {d.terminal.city} today.{" "}<button type="button" className="font-bold underline" onClick={() => setDate(pkDate(1))}>See tomorrow</button></>
             : `No buses taking cargo from ${d.terminal.city} on this day.`}
         </p>
@@ -295,7 +457,7 @@ function CargoCard({ t, date, onOpen }) {
   const n = t.cargo.parcelCount;
   return (
     <div className={`rounded-2xl border-2 bg-white p-4 ${closed ? "border-neutral-300" : late ? "border-red-600" : "border-black"}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div>
           <p className="text-2xl font-extrabold">
             {time(t.hereAt)} {t.delayMinutes > 0 && <Badge tone="amber">+{t.delayMinutes} min</Badge>}
@@ -312,9 +474,9 @@ function CargoCard({ t, date, onOpen }) {
             {closed ? <Badge tone="green">voucher generated · cargo list closed</Badge> : <Badge tone="amber">loading open</Badge>}
           </div>
         </div>
-        <div className="text-end">
+        <div className="sm:text-end">
           <p className="text-3xl font-extrabold">{n}<span className="text-base font-semibold text-mute"> parcel{n === 1 ? "" : "s"} on the bus</span></p>
-          <div className="mt-2 flex flex-wrap justify-end gap-2">
+          <div className="mt-2 grid gap-2 sm:flex sm:flex-wrap sm:justify-end">
             {closed ? (
               <>
                 <Btn onClick={() => onOpen(t)}>View cargo list{t.cargo.listNo ? ` ${t.cargo.listNo}` : ""}</Btn>
@@ -331,17 +493,18 @@ function CargoCard({ t, date, onOpen }) {
 }
 
 /** Quick counter sale: choose seats and destination, type the passengers, take the cash, print. */
-function QuickSale({ trip, onClose, onSold }) {
+function QuickSale({ trip, startCity, onClose, onSold }) {
   const seats = useLoad(() => adminApi.tripSeats(trip.tripId), [trip.tripId], { fresh: true }); // seats for sale: never older data
   const [picked, setPicked] = useState([]); // seat ids in click order
-  const [dest, setDest] = useState(trip.destinations.at(-1)?.stopId ?? "");
+  // The city chosen with the pills on the counter, else the bus's last stop.
+  const [dest, setDest] = useState((trip.destinations.find((x) => x.city === startCity) ?? trip.destinations.at(-1))?.stopId ?? "");
   const [contact, setContact] = useState({ name: "", phone: "", cnic: "" });
   const [triedSale, setTriedSale] = useState(false); // Sell pressed: show the mobile number's message
   const [pax, setPax] = useState({}); // seatId -> { name, gender, phone }
   // Unticked: every seat carries the customer's name and number. Ticked: a seat may have its own (blank = the customer's).
   const [each, setEach] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [sold, setSold] = useState(null);
+  const [sold, setSold] = useState(false); // sold: the window is on its way to the printed ticket
   const fare = trip.destinations.find((x) => String(x.stopId) === String(dest))?.fare ?? 0;
   const [gone, setGone] = useState(""); // "Seat 12 was just sold…" after a refresh unpicked it
 
@@ -440,10 +603,15 @@ function QuickSale({ trip, onClose, onSold }) {
         await adminApi.cancelBooking(booking.id, "Counter sale not completed").catch(() => {});
         throw err;
       }
-    }, "Ticket sold", "Cash recorded.");
+    }, "Ticket sold", "Printing the ticket…");
     setBusy(false);
-    if (ok) setSold(booking);
-    else {
+    if (ok) {
+      // One press: sold, then straight to the printed ticket. No "ticket sold" window to close. The counter shows
+      // a "sold" bar with Reprint, and Undo for 2 minutes in case it was a mistake.
+      setSold(true);
+      saveLastSale({ id: booking.id, pnr: booking.pnr, seats: picked.length, total: Number(booking.totalAmount), soldAt: Date.now() });
+      onSold(booking);
+    } else {
       // Not sold (often: a seat was just taken): show the seats as they are now.
       busyRef.current = false;
       lastRefresh.current = 0;
@@ -451,27 +619,24 @@ function QuickSale({ trip, onClose, onSold }) {
     }
   }
 
-  if (sold)
-    return (
-      <Modal title="Ticket sold" onClose={onSold}>
-        <p className="text-lg">
-          Booking <b className="font-mono">{sold.pnr}</b> · {picked.length} seat{picked.length === 1 ? "" : "s"} · <b>Rs {money(sold.totalAmount)}</b> cash
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <a className="btn btn-gold !min-h-10 !px-4 !py-1 text-sm" href={`/admin/ticket/${sold.id}`} target="_blank" rel="noreferrer">Print ticket</a>
-          <Btn onClick={onSold}>Done</Btn>
-        </div>
-      </Modal>
-    );
+  if (sold) return null;
 
+  const goingTo = (id) => (
+    <div>
+      <Label htmlFor={id}>Going to *</Label>
+      <Select id={id} required value={dest} onChange={(e) => setDest(e.target.value)} options={trip.destinations.map((x) => ({ value: x.stopId, label: `${x.city} · Rs ${money(x.fare)} per seat` }))} />
+    </div>
+  );
   const fieldCls = "w-full rounded-xl border-2 border-black bg-white px-3 py-2 text-sm text-black";
   const heading = (t) => <h3 className="text-xs font-bold uppercase tracking-widest text-neutral-500">{t}</h3>;
   const chip = (cls, label) => (
     <span className="inline-flex items-center gap-1.5"><span aria-hidden className={`inline-block h-3.5 w-3.5 rounded border-2 ${cls}`} />{label}</span>
   );
   return (
-    <Modal title={`Sell ticket · ${time(trip.hereAt)} ${trip.routeName}`} onClose={onClose} size="xl">
+    <Modal title={`Sell ticket · ${time(trip.hereAt)} ${trip.routeName}`} onClose={onClose} size="xl" fullOnPhone>
       <form onSubmit={sell} className="grid gap-6 lg:grid-cols-[auto_minmax(0,1fr)]">
+        {/* Phone and tablet: where to first, then the seats. (Wide screens: next to the customer, below.) */}
+        <div className="lg:hidden">{goingTo("qs-to-top")}</div>
         {/* Seat map: only as wide as the seats. */}
         <div className="lg:border-e lg:border-neutral-200 lg:pe-6">
           <div className="flex items-baseline justify-between gap-3">
@@ -519,10 +684,7 @@ function QuickSale({ trip, onClose, onSold }) {
 
         {/* The sale. */}
         <div className="grid content-start gap-5">
-          <div>
-            <Label htmlFor="qs-to">Going to *</Label>
-            <Select id="qs-to" required value={dest} onChange={(e) => setDest(e.target.value)} options={trip.destinations.map((x) => ({ value: x.stopId, label: `${x.city} · Rs ${money(x.fare)} per seat` }))} />
-          </div>
+          <div className="max-lg:hidden">{goingTo("qs-to")}</div>
 
           <section className="grid gap-3">
             {heading("Customer")}
@@ -575,7 +737,7 @@ function QuickSale({ trip, onClose, onSold }) {
           </section>
 
           {/* Stays in view at the bottom of the window when the passenger list is long. */}
-          <div className="sticky bottom-0 grid gap-3 rounded-2xl border-2 border-black bg-white p-4 shadow-[0_-8px_16px_-12px_rgba(0,0,0,0.25)]">
+          <div className="sticky bottom-0 grid gap-3 rounded-2xl border-2 border-black bg-white p-4 shadow-[0_-8px_16px_-12px_rgba(0,0,0,0.25)] max-sm:-mx-3 max-sm:-mb-3 max-sm:gap-2 max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:p-3">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <p className="text-sm text-neutral-700">
                 {picked.length} × Rs {money(fare)} <span className="text-mute">({picked.length === 1 ? "1 seat" : `${picked.length} seats`})</span>
@@ -583,8 +745,8 @@ function QuickSale({ trip, onClose, onSold }) {
               <p className="text-2xl font-extrabold">Rs {money(picked.length * fare)} <span className="text-sm font-semibold text-mute">cash</span></p>
             </div>
             <div className="flex gap-2">
-              <Btn kind="primary" type="submit" className="flex-1" disabled={busy || !picked.length}>{busy ? "Selling…" : "Cash received · sell"}</Btn>
-              <Btn onClick={onClose}>Cancel</Btn>
+              <Btn kind="primary" type="submit" className="min-h-12 flex-1 text-base" disabled={busy || !picked.length}>{busy ? "Selling…" : "Cash received · sell & print"}</Btn>
+              <Btn className="min-h-12" onClick={onClose}>Cancel</Btn>
             </div>
           </div>
         </div>
@@ -593,27 +755,72 @@ function QuickSale({ trip, onClose, onSold }) {
   );
 }
 
+/** The paper width last chosen on this device (80 or 58 mm), so a ticket printed straight after a sale uses it. */
+const PAPER_KEY = "nk-ticket-paper";
+const savedPaper = () => {
+  try {
+    return Number(localStorage.getItem(PAPER_KEY)) === 58 ? 58 : 80;
+  } catch {
+    return 80;
+  }
+};
+
+/**
+ * /admin/ticket/:id — the printed ticket. With ?print=1 (straight after a counter sale, or Reprint) it prints itself
+ * as soon as it has loaded, then goes back to the counter: on a computer once printing is done (with Chrome's
+ * kiosk printing there is no print window at all); on a phone or tablet the clerk presses "Back to counter", since
+ * the phone's own print screen is still open when the page could move on.
+ */
 export function TicketPrint() {
   const { id } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const autoPrint = params.get("print") === "1";
   const b = useLoad(() => adminApi.booking(id), [id]);
-  const [width, setWidth] = useState(80);
+  const [width, setWidthState] = useState(savedPaper);
+  const setWidth = (w) => {
+    setWidthState(w);
+    try {
+      localStorage.setItem(PAPER_KEY, String(w));
+    } catch {
+      /* not remembered */
+    }
+  };
   useEffect(() => {
     const s = document.createElement("style");
     s.textContent = `@page { size: ${width}mm auto; margin: 3mm; } @media print { body { background: #fff !important; } .slip-tools { display: none !important; } }`;
     document.head.appendChild(s);
     return () => s.remove();
   }, [width]);
+  const printed = useRef(false);
+  const loaded = Boolean(b.data);
+  useEffect(() => {
+    if (!autoPrint || !loaded || printed.current) return undefined;
+    printed.current = true;
+    const touch = window.matchMedia?.("(pointer: coarse)").matches;
+    const back = () => navigate("/admin/counter", { replace: true });
+    if (!touch) window.addEventListener("afterprint", back, { once: true });
+    // A moment for the QR code and the page style to be in place before printing.
+    const t = setTimeout(() => window.print(), 350);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("afterprint", back);
+    };
+  }, [autoPrint, loaded, navigate]);
   if (b.err) return <div className="p-6"><ErrorNote err={b.err} onRetry={b.reload} /></div>;
   const x = b.data;
-  if (!x) return <p className="p-6 text-sm">Loading…</p>;
+  if (!x) return <p className="p-6 text-sm">{autoPrint ? "Preparing the ticket for printing…" : "Loading…"}</p>;
   const row = (l, v, bold) => <div className="flex justify-between gap-2"><span>{l}</span><span className={bold ? "font-bold" : ""}>{v}</span></div>;
   const dash = <div className="my-1 border-t border-dashed border-black" />;
   const paid = (x.payments ?? []).filter((p) => p.status === "succeeded").reduce((s, p) => s + Number(p.amount), 0);
   return (
     <div className="min-h-screen bg-neutral-200 py-4 print:bg-white print:py-0">
-      <div className="slip-tools mx-auto mb-3 flex max-w-md flex-wrap items-center justify-center gap-2">
+      <div className="slip-tools mx-auto mb-3 flex max-w-md flex-wrap items-center justify-center gap-2 px-3">
+        {autoPrint && (
+          <Link to="/admin/counter" replace className="btn btn-gold order-first !min-h-12 w-full text-base">Back to counter</Link>
+        )}
         <Select aria-label="Paper width" className="!w-auto" value={width} onChange={(e) => setWidth(Number(e.target.value))} options={[{ value: 80, label: "80 mm paper" }, { value: 58, label: "58 mm paper" }]} />
-        <Btn kind="primary" onClick={() => window.print()}>Print ticket</Btn>
+        <Btn kind={autoPrint ? "ghost" : "primary"} className="min-h-11" onClick={() => window.print()}>{autoPrint ? "Print again" : "Print ticket"}</Btn>
       </div>
       <div className="mx-auto bg-white p-2 font-mono text-black print:p-0" style={{ width: `${width - 6}mm`, fontSize: width === 58 ? "8.5pt" : "10pt", lineHeight: 1.35 }}>
         <div className="text-center">

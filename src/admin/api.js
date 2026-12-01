@@ -42,6 +42,8 @@ export const adminApi = {
   counterQuote: (id) => get(`/bookings/${id}/counter-quote`).then((r) => r.data),
   counterCode: (id) => send("POST", `/bookings/${id}/counter-code`).then((r) => r.data),
   counterCancel: (id, b) => send("POST", `/bookings/${id}/counter-cancel`, b),
+  // The clerk who just sold it, within 2 minutes, before the voucher: the whole cash back. { data: booking, refunded }
+  undoSale: (id) => send("POST", `/bookings/${id}/undo-sale`, {}),
   cashPayment: (bookingId, amount) => send("POST", "/payments/cash", { bookingId, amount }).then((r) => r.data),
   refunds: (q) => get(`/admin/refunds${qs(q)}`),
   updateRefund: (id, b) => send("PATCH", `/admin/refunds/${id}`, b).then((r) => r.data),

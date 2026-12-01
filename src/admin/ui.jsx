@@ -312,7 +312,11 @@ export function ErrorNote({ err, onRetry }) {
  *   numbered={{ noun: ["user", "users"], pagination }}  — pagination from the server ({ page, limit, total, totalPages })
  *   makes the numbers carry on across pages (page 2 of 50 starts at 51). Without it, the rows shown are the whole list.
  */
-export function Table({ cols, rows, empty = "Nothing here yet.", loading = false, rowKey = (r) => r.id, numbered = null }) {
+/**
+ * `cardsOnPhone`: on a phone-sized screen each row is a card (every column as "Label: value", the buttons column
+ * full width at the bottom) instead of a table that has to be swiped sideways. Wider screens: the table.
+ */
+export function Table({ cols, rows, empty = "Nothing here yet.", loading = false, rowKey = (r) => r.id, numbered = null, cardsOnPhone = false }) {
   if (loading && !rows) return <SkeletonTable cols={cols.map((c) => c.label)} numbered={Boolean(numbered)} />;
   if (!rows?.length) return <p className="rounded-xl border border-dashed border-neutral-400 p-4 text-sm text-mute">{empty}</p>;
   const p = numbered?.pagination;
@@ -320,9 +324,32 @@ export function Table({ cols, rows, empty = "Nothing here yet.", loading = false
   const total = p?.total ?? rows.length;
   const [one, many] = numbered?.noun ?? ["row", "rows"];
   const n = (x) => Number(x).toLocaleString("en-US");
+  const cell = (c, r) => (c.render ? c.render(r) : (r[c.key] ?? "–"));
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-neutral-300">
+      {cardsOnPhone && (
+        <ul className="grid gap-3 sm:hidden">
+          {rows.map((r, i) => (
+            <li key={rowKey(r) ?? i} className="rounded-2xl border-2 border-neutral-300 bg-white p-3 text-sm">
+              {numbered && <p className="mb-1 text-xs text-neutral-400">#{first + i}</p>}
+              <dl className="grid gap-1.5">
+                {cols.map((c) =>
+                  c.label ? (
+                    <div key={c.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2">
+                      <dt className="text-xs font-bold uppercase tracking-wide text-neutral-500">{c.label}</dt>
+                      <dd className="min-w-0 break-words">{cell(c, r)}</dd>
+                    </div>
+                  ) : (
+                    // The buttons column: full width, buttons stretched.
+                    <dd key={c.key} className="mt-1 [&_.btn]:flex-1 [&_.flex]:flex-wrap [&_a]:grow [&_button]:grow [&_button]:min-h-11">{cell(c, r)}</dd>
+                  ),
+                )}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={`overflow-x-auto rounded-xl border border-neutral-300 ${cardsOnPhone ? "max-sm:hidden" : ""}`}>
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="bg-neutral-100 text-xs uppercase tracking-wide text-neutral-600">
             <tr>
@@ -335,7 +362,7 @@ export function Table({ cols, rows, empty = "Nothing here yet.", loading = false
               <tr key={rowKey(r) ?? i} className="align-top hover:bg-neutral-50">
                 {numbered && <td className="w-10 px-3 py-2 text-right tabular-nums text-neutral-400">{first + i}</td>}
                 {cols.map((c) => (
-                  <td key={c.key} className={`px-3 py-2 ${c.className ?? ""}`}>{c.render ? c.render(r) : (r[c.key] ?? "–")}</td>
+                  <td key={c.key} className={`px-3 py-2 ${c.className ?? ""}`}>{cell(c, r)}</td>
                 ))}
               </tr>
             ))}
@@ -354,7 +381,8 @@ export function Table({ cols, rows, empty = "Nothing here yet.", loading = false
 }
 
 /** Centred dialog (native <dialog>: focus trap and Escape for free). Rendered only while open. `wide`, or size="xl" (the counter sale). */
-export function Modal({ title, onClose, children, wide = false, size }) {
+/** `fullOnPhone`: on a phone-sized screen the window fills the whole screen (the counter's sell window). */
+export function Modal({ title, onClose, children, wide = false, size, fullOnPhone = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const d = ref.current;
@@ -367,15 +395,15 @@ export function Modal({ title, onClose, children, wide = false, size }) {
         e.preventDefault();
         onClose();
       }}
-      className={`m-auto max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-black p-0 backdrop:bg-black/60 ${size === "xl" ? "w-[min(96vw,72rem)]" : wide ? "w-[min(96vw,64rem)]" : "w-[min(94vw,34rem)]"}`}
+      className={`m-auto max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-black p-0 backdrop:bg-black/60 ${size === "xl" ? "w-[min(96vw,72rem)]" : wide ? "w-[min(96vw,64rem)]" : "w-[min(94vw,34rem)]"} ${fullOnPhone ? "max-sm:m-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0" : ""}`}
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-neutral-200 bg-white px-5 py-3">
+      <div className={`sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-neutral-200 bg-white px-5 py-3 ${fullOnPhone ? "max-sm:px-3" : ""}`}>
         <h2 className="text-lg font-bold text-black">{title}</h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-black">
+        <button type="button" onClick={onClose} aria-label="Close" className={`flex shrink-0 items-center justify-center rounded-full border-2 border-black ${fullOnPhone ? "h-10 w-10" : "h-8 w-8"}`}>
           <svg aria-hidden viewBox="0 0 24 24" width="14" height="14"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg>
         </button>
       </div>
-      <div className="p-5">{children}</div>
+      <div className={`p-5 ${fullOnPhone ? "max-sm:p-3" : ""}`}>{children}</div>
     </dialog>
   );
 }
