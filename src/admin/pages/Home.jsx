@@ -123,9 +123,9 @@ function DestinationPills({ buses, citiesOf, value, onChange, idPrefix }) {
 
 /* ------------------------------------------------------------------ counter officer */
 
-/** The sale just made at this counter (this tab), for the "sold" bar: Reprint, and Undo for 2 minutes. */
+/** The sale just made at this counter (this tab), for the "sold" bar: Reprint, and Undo for 15 seconds. */
 const LAST_SALE_KEY = "nk-last-sale";
-const UNDO_MS = 2 * 60_000;
+const UNDO_MS = 15_000;
 function readLastSale() {
   try {
     const s = JSON.parse(sessionStorage.getItem(LAST_SALE_KEY) ?? "null");
@@ -143,7 +143,7 @@ function saveLastSale(s) {
   }
 }
 
-/** Green bar after a sale: what was sold, Reprint, and Undo while it is still allowed (2 minutes). */
+/** Green bar after a sale: what was sold, Reprint, and Undo while it is still allowed (15 seconds). */
 function SoldBar({ onUndone }) {
   const [sale, setSale] = useState(readLastSale);
   const [now, setNow] = useState(Date.now());
@@ -172,7 +172,7 @@ function SoldBar({ onUndone }) {
       <div className="grid grid-cols-2 gap-2 sm:flex">
         <Link className="btn btn-ghost !min-h-11 !px-4 !py-1 text-sm" to={`/admin/ticket/${sale.id}?print=1`}>Reprint</Link>
         {left > 0 ? (
-          <Btn className="!min-h-11 border-red-700 text-red-800" disabled={busy} onClick={undo}>Undo ({Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")})</Btn>
+          <Btn className="!min-h-11 border-red-700 text-red-800" disabled={busy} onClick={undo}>Undo ({left}s)</Btn>
         ) : (
           <Btn className="!min-h-11" onClick={close}>Close</Btn>
         )}
@@ -630,7 +630,7 @@ function QuickSale({ trip, startCity, onClose, onSold }) {
     setBusy(false);
     if (ok) {
       // One press: sold, then straight to the printed ticket. No "ticket sold" window to close. The counter shows
-      // a "sold" bar with Reprint, and Undo for 2 minutes in case it was a mistake.
+      // a "sold" bar with Reprint, and Undo for 15 seconds in case it was a mistake.
       setSold(true);
       saveLastSale({ id: booking.id, pnr: booking.pnr, seats: picked.length, total: Number(booking.totalAmount), soldAt: Date.now() });
       onSold(booking);
