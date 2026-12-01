@@ -602,4 +602,4 @@ export function useForm() {
 }
 
 /** Small filter row wrapper. */
-export const Filters = ({ children }) => <div className="mb-4 flex flex-wrap items-end gap-3">{children}</div>;
+export const Filters = ({ children, className = "" }) => <div className={`mb-4 flex flex-wrap items-end gap-3 ${className}`}>{children}</div>;

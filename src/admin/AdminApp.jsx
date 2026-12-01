@@ -275,11 +275,12 @@ function Shell({ me }) {
   );
 
   return (
-    <div className="min-h-screen bg-neutral-100">
-      <header className="sticky top-0 z-30 border-b-2 border-black bg-white">
-        <div className="flex items-center justify-between gap-3 px-4 py-2">
-          <div className="flex items-center gap-3">
-            <button type="button" className="rounded-lg border-2 border-black px-2 py-1 text-sm font-bold lg:hidden" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+    // Phone (max-sm): a lighter page and a top bar with a thin grey line and smaller buttons. Wider screens unchanged.
+    <div className="min-h-screen bg-neutral-100 max-sm:bg-gray-50">
+      <header className="sticky top-0 z-30 border-b-2 border-black bg-white max-sm:border-b max-sm:border-gray-200">
+        <div className="flex items-center justify-between gap-3 px-4 py-2 max-sm:h-14 max-sm:gap-2 max-sm:py-0">
+          <div className="flex items-center gap-3 max-sm:gap-2.5">
+            <button type="button" className="rounded-lg border-2 border-black px-2 py-1 text-sm font-bold lg:hidden max-sm:border max-sm:border-gray-300 max-sm:px-3 max-sm:py-1.5 max-sm:text-xs max-sm:font-semibold max-sm:text-gray-700" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
               Menu
             </button>
             <Link to="/admin" className="flex items-center gap-2 no-underline">
@@ -293,13 +294,13 @@ function Shell({ me }) {
               {me.fullName || me.email} · <b>{ROLE_NAME[me.role] ?? me.role}</b>
               {me.terminalName ? ` · ${me.terminalName}` : ""}
             </span>
-            <Link to="/en" className="btn btn-ghost !min-h-9 !px-3 !py-1 text-sm">Website</Link>
-            <Btn small onClick={() => signOut()}>Sign out</Btn>
+            <Link to="/en" className="btn btn-ghost !min-h-9 !px-3 !py-1 text-sm max-sm:!min-h-8 max-sm:!rounded-lg max-sm:!border max-sm:!border-gray-300 max-sm:!text-xs max-sm:!font-semibold max-sm:!text-gray-700">Website</Link>
+            <Btn small className="max-sm:rounded-lg max-sm:border max-sm:border-gray-300 max-sm:font-semibold max-sm:text-gray-700" onClick={() => signOut()}>Sign out</Btn>
           </div>
         </div>
       </header>
       <div className="flex">
-        <aside className={`${open ? "block" : "hidden"} fixed inset-x-0 top-[52px] z-20 max-h-[calc(100vh-52px)] overflow-y-auto border-b-2 border-black bg-white p-3 lg:sticky lg:block lg:h-[calc(100vh-52px)] lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-e-2`}>
+        <aside className={`${open ? "block" : "hidden"} fixed inset-x-0 top-[52px] z-20 max-h-[calc(100vh-52px)] max-sm:top-14 max-sm:max-h-[calc(100vh-56px)] overflow-y-auto border-b-2 border-black bg-white p-3 lg:sticky lg:block lg:h-[calc(100vh-52px)] lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-e-2`}>
           {nav}
         </aside>
         <main className="min-w-0 flex-1 p-4 sm:p-6">

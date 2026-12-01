@@ -881,3 +881,29 @@ html[lang="ur"] .pk-main .h1 { font: 700 clamp(30px, 4vw, 46px)/1.9 var(--font-u
 .pk-main .rounded-xl, .pk-main .rounded-lg { border-radius: 12px !important; }
 .bg-black .btn-gold, [class*="bg-[#0e1013]"] .btn-gold, [class*="bg-[#0b0d10]"] .btn-gold, [class*="bg-[#121417]"] .btn-gold { background: #fff !important; color: var(--pk-ink) !important; border-color: #fff !important; }
 :where(.bg-black, [class*="bg-[#0e1013]"], [class*="bg-[#0b0d10]"], [class*="bg-[#121417]"]) :is([class*="bg-white"], .card, .ink-card, .pk-card) .btn-gold { background: var(--pk-ink) !important; color: #fff !important; border-color: var(--pk-ink) !important; }
+
+/* --- Counter and Cargo screens on a phone (admin, max 639px) ----------------------------------------------------
+   Light surfaces and thin grey lines instead of black outlines; black only for the main action and the chosen city.
+   Scoped to .nk-m (set on those two screens) so the shared admin buttons, badges and fields look the same as before
+   everywhere else, and on wider screens here too. */
+@media (max-width: 639.98px) {
+  /* The windows opened from these screens (sell ticket, seat map, add load, confirmations) keep their own look. */
+  .nk-m label:not(dialog *) { margin-bottom: 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: #6b7280; }
+  .nk-m :is(input, select):not(dialog *) { min-height: 44px; border-width: 1px !important; border-color: #d1d5db !important; border-radius: 12px !important; font-weight: 500; }
+  .nk-m :is(input, select):not(dialog *):focus { outline: 2px solid #111827; outline-offset: 0; }
+  .nk-m :is(button, a.btn):not([data-pill]):not(.underline):not(dialog *):not(summary *) { min-height: 44px; border-radius: 12px !important; font-weight: 600; }
+  .nk-m :is(button, a.btn):not([data-pill]):not(.underline):not(dialog *):not(.bg-black):not(.btn-gold):not(.bg-green-700):not(.border-red-700) { border: 1px solid #d1d5db !important; box-shadow: 0 1px 2px rgba(17, 24, 39, .05); }
+  .nk-m :is(button, a.btn):not([data-pill]):not(.underline):not(dialog *):active { filter: brightness(.96); }
+  .nk-m .btn-gold:not(dialog *) { border-width: 1px !important; }
+  .nk-m .border-red-700:not(dialog *) { border-width: 1px !important; }
+  /* Status labels: small, tinted, with a thin matching line. */
+  .nk-m [data-ui="card"] span.rounded-full { padding: 4px 10px; font-size: 11px; font-weight: 500; line-height: 14px; }
+  .nk-m [data-ui="card"] span.rounded-full.bg-neutral-100 { background: #f3f4f6; border-color: #e5e7eb; color: #374151; }
+  .nk-m [data-ui="card"] span.rounded-full.bg-amber-100 { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  .nk-m [data-ui="card"] span.rounded-full.bg-red-100 { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  .nk-m [data-ui="card"] span.rounded-full.bg-green-100 { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+  .nk-m [data-ui="card"] span.rounded-full.bg-sky-100 { background: #f0f9ff; border-color: #bae6fd; color: #075985; }
+  /* City pills: a row that scrolls edge to edge without a scrollbar. */
+  .nk-m [data-ui="pills"] { scrollbar-width: none; }
+  .nk-m [data-ui="pills"]::-webkit-scrollbar { display: none; }
+}

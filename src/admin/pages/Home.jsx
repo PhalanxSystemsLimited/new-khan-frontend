@@ -106,14 +106,15 @@ function DestinationPills({ buses, citiesOf, value, onChange, idPrefix }) {
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [buses, citiesOf, value]);
   if (!counts.length) return null;
+  // Phone: smaller pills with a thin grey line; the chosen one near-black (max-sm: classes only).
   const pill = (key, label, n, on) => (
-    <button key={key} type="button" aria-pressed={on} onClick={() => onChange(key === "" ? "" : key)}
-      className={`shrink-0 rounded-full border-2 px-4 py-2 text-sm font-bold whitespace-nowrap ${on ? "border-black bg-black text-white" : "border-black bg-white text-black hover:bg-neutral-100"}`}>
-      {label} <span className={on ? "text-white/80" : "text-neutral-500"}>({n})</span>
+    <button key={key} type="button" data-pill aria-pressed={on} onClick={() => onChange(key === "" ? "" : key)}
+      className={`shrink-0 rounded-full border-2 px-4 py-2 text-sm font-bold whitespace-nowrap max-sm:border max-sm:px-3.5 max-sm:text-xs max-sm:font-semibold ${on ? "border-black bg-black text-white max-sm:border-gray-900 max-sm:bg-gray-900" : "border-black bg-white text-black hover:bg-neutral-100 max-sm:border-gray-300 max-sm:text-gray-800 max-sm:active:bg-gray-100"}`}>
+      {label} <span className={`${on ? "text-white/80 max-sm:text-gray-300" : "text-neutral-500"} max-sm:font-normal`}>({n})</span>
     </button>
   );
   return (
-    <div role="group" aria-label="Going to" id={`${idPrefix}-pills`} className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+    <div role="group" aria-label="Going to" id={`${idPrefix}-pills`} data-ui="pills" className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 max-sm:mb-4 max-sm:py-0.5">
       {pill("", "All", buses.length, !value)}
       {counts.map(([c, n]) => pill(c, c, n, value === c))}
     </div>
@@ -164,7 +165,7 @@ function SoldBar({ onUndone }) {
     if (ok) { close(); onUndone(); }
   };
   return (
-    <div role="status" className="mb-3 flex flex-col gap-2 rounded-2xl border-2 border-green-700 bg-green-50 p-3 text-green-950 sm:flex-row sm:items-center sm:justify-between">
+    <div role="status" className="mb-3 flex flex-col gap-2 rounded-2xl border-2 border-green-700 bg-green-50 p-3 text-green-950 sm:flex-row sm:items-center sm:justify-between max-sm:mb-4 max-sm:border max-sm:border-green-300 max-sm:p-4 max-sm:shadow-sm">
       <p className="text-base">
         <b>Ticket {sale.pnr} sold</b> · {sale.seats} seat{sale.seats === 1 ? "" : "s"} · <b>Rs {money(sale.total)}</b> cash
       </p>
@@ -225,43 +226,46 @@ export function CounterScreen({ me }) {
   const [soldKey, setSoldKey] = useState(0); // re-reads the "sold" bar after an Undo
 
   return (
+    // nk-m: the phone look (index.css); wider screens are unchanged.
+    <div className="nk-m">
     <Page
       title={d ? `Counter · ${d.terminal.city}` : "Counter"}
       intro="Buses leaving your terminal. Choose a city to see only its buses. Sell tickets until the voucher is generated, then print the voucher for the conductor."
       actions={
-        <>
+        // Phone: the two buttons side by side, each half the width.
+        <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-[calc(100vw-2rem)] max-sm:grid-cols-2 max-sm:gap-3">
           <Btn onClick={() => setAddingLoad(true)}>+ Add load</Btn>
           {(me.role === "agent" || terminalId) && <Btn onClick={() => setAddingExtra(true)}>+ Extra departure</Btn>}
-        </>
+        </div>
       }
     >
       <SoldBar key={soldKey} onUndone={() => { setSoldKey((k) => k + 1); deps.reload(); }} />
-      <Filters>
+      <Filters className="max-sm:gap-2">
         {me.role !== "agent" && (
-          <div>
+          <div className="max-sm:w-full">
             <Label htmlFor="ct-t">Terminal</Label>
             <Select id="ct-t" value={terminalId} onChange={(e) => setTerminalId(e.target.value)}
               options={[{ value: "", label: "— choose —" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
           </div>
         )}
-        <div>
+        <div className="max-sm:min-w-[8.5rem] max-sm:flex-1">
           <Label htmlFor="ct-d">Date</Label>
           <Input id="ct-d" type="date" value={date} onChange={(e) => setDate(e.target.value || pkDate())} />
         </div>
-        <Btn onClick={() => setDate(pkDate())}>Today</Btn>
-        <Btn onClick={() => setDate(pkDate(1))}>Tomorrow</Btn>
-        <Btn onClick={deps.reload}>Refresh</Btn>
+        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={() => setDate(pkDate())}>Today</Btn>
+        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={() => setDate(pkDate(1))}>Tomorrow</Btn>
+        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={deps.reload}>Refresh</Btn>
       </Filters>
       <ErrorNote err={deps.err} onRetry={deps.reload} />
       {me.role !== "agent" && !terminalId && <p className="text-sm text-mute">Choose a terminal.</p>}
       {past && (
-        <p className="mb-3 rounded-xl border-2 border-neutral-400 bg-neutral-100 p-3 text-sm text-neutral-800">
+        <p className="mb-3 rounded-xl border-2 border-neutral-400 bg-neutral-100 p-3 text-sm text-neutral-800 max-sm:border max-sm:border-gray-200">
           This day has passed: shown for reference. Tickets can no longer be sold on these buses.
         </p>
       )}
       {d && <DestinationPills buses={[...mainAll, ...leftAll]} citiesOf={citiesOf} value={destCity} onChange={setDestCity} idPrefix="ct" />}
       {d && main.length === 0 && (
-        <p className="rounded-xl border border-dashed border-neutral-400 p-4 text-sm text-mute">
+        <p className="rounded-xl border border-dashed border-neutral-400 p-4 text-sm text-mute max-sm:rounded-2xl max-sm:border-gray-300 max-sm:bg-white">
           {destCity && mainAll.length > 0 ? (
             <>No bus to {destCity} {d.date === d.today ? "for the rest of today" : "on this day"}.{" "}<button type="button" className="font-bold underline" onClick={() => setDestCity("")}>Show all buses</button></>
           ) : d.date === d.today
@@ -270,16 +274,16 @@ export function CounterScreen({ me }) {
         </p>
       )}
       {!d && deps.loading && (me.role === "agent" || terminalId) && <SkeletonCards count={3} className="grid gap-3" />}
-      <div className="grid gap-3">{main.map(card)}</div>
+      <div className="grid gap-3 max-sm:gap-3.5">{main.map(card)}</div>
       {left.length > 0 && (
-        <details className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3">
+        <details className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3 max-sm:mt-5 max-sm:border max-sm:border-gray-200 max-sm:p-4 max-sm:shadow-sm">
           <summary className="cursor-pointer font-bold">Already left today ({left.length})</summary>
           <p className="mt-1 text-sm text-mute">Voucher generated and the time has passed. Open one to reprint the voucher or the passenger list.</p>
           <div className="mt-3 grid gap-3">{left.map(card)}</div>
         </details>
       )}
       {arriving.length > 0 && (
-        <details className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3" open={arriving.some((t) => t.status === "departed" && new Date(t.hereAt) <= new Date(d.now))}>
+        <details className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3 max-sm:mt-5 max-sm:border max-sm:border-gray-200 max-sm:p-4 max-sm:shadow-sm" open={arriving.some((t) => t.status === "departed" && new Date(t.hereAt) <= new Date(d.now))}>
           <summary className="cursor-pointer font-bold">
             Arriving here ({arriving.length}){arriving.some((t) => t.status === "departed") ? ` · ${arriving.filter((t) => t.status === "departed").length} on the way` : ""}
           </summary>
@@ -300,6 +304,7 @@ export function CounterScreen({ me }) {
       {addingExtra && <ExtraDepartureForm terminalId={me.role === "agent" ? undefined : terminalId} onClose={() => setAddingExtra(false)} onCreated={deps.reload} />}
       {confirmNode}
     </Page>
+    </div>
   );
 }
 
@@ -307,24 +312,32 @@ export function CounterScreen({ me }) {
 function DepartureCard({ t, date, onSell, onArrived }) {
   const late = t.section === "late";
   return (
-    <div className={`rounded-2xl border-2 bg-white p-4 ${late && t.canSell ? "border-red-600" : t.canSell ? "border-black" : "border-neutral-300"}`}>
-      {/* Phone: one column, seats and full-width buttons under the bus. Wider screens: buttons on the right. */}
+    <div data-ui="card" className={`rounded-2xl border-2 bg-white p-4 max-sm:border max-sm:shadow-sm ${late && t.canSell ? "border-red-600 max-sm:border-red-300" : t.canSell ? "border-black max-sm:border-gray-200" : "border-neutral-300 max-sm:border-gray-200"}`}>
+      {/* Phone: time and seats on one row, then the bus, its labels and full-width buttons. Wider screens: buttons
+          and seats on the right. */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div>
-          <p className="text-2xl font-extrabold">
-            {time(t.hereAt)} {t.delayMinutes > 0 && <Badge tone="amber">+{t.delayMinutes} min</Badge>}
-            {dayKey(t.hereAt) !== date && <span className="ms-1 text-sm font-semibold text-mute">{dayName(t.hereAt)}</span>}
-          </p>
-          <p className="font-bold">{t.routeName}</p>
-          <p className="text-sm text-mute">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-2xl font-extrabold max-sm:text-xl max-sm:font-bold max-sm:tracking-tight">
+              {time(t.hereAt)} {t.delayMinutes > 0 && <Badge tone="amber">+{t.delayMinutes} min</Badge>}
+              {dayKey(t.hereAt) !== date && <span className="ms-1 text-sm font-semibold text-mute">{dayName(t.hereAt)}</span>}
+            </p>
+            {t.boardsHere && (
+              <p className="shrink-0 text-sm text-gray-600 sm:hidden">
+                <span className="text-lg font-bold text-gray-900">{t.seatsLeft}</span> / {t.seats} seats left
+              </p>
+            )}
+          </div>
+          <p className="font-bold max-sm:mt-1 max-sm:text-sm max-sm:font-semibold">{t.routeName}</p>
+          <p className="text-sm text-mute max-sm:mt-0.5 max-sm:text-xs max-sm:leading-relaxed max-sm:text-gray-600">
             {t.busConfirmed === false ? (
               <><b className="text-amber-800">Bus to confirm</b> (planned {t.busNo})</>
             ) : (
               <>Bus {t.busNo}{t.fleetNo ? ` (${t.fleetNo})` : ""}</>
             )}
-            {" "}· driver {t.driverName ?? "–"} · conductor {t.conductorName ?? <span className="font-bold text-red-700">not assigned</span>}
+            {" "}· driver {t.driverName ?? "–"} · conductor {t.conductorName ?? <span className="font-bold text-red-700 max-sm:font-semibold max-sm:text-red-600">not assigned</span>}
           </p>
-          <div className="mt-2 flex flex-wrap gap-1">
+          <div className="mt-2 flex flex-wrap gap-1 max-sm:mt-3 max-sm:gap-1.5">
             <StatusBadge s={t.status} />
             {late && <Badge tone="red">late · not left yet</Badge>}
             {t.lastLeft && <Badge tone="blue">on route · left {t.lastLeft} {time(t.lastLeftAt)}</Badge>}
@@ -333,8 +346,8 @@ function DepartureCard({ t, date, onSell, onArrived }) {
           </div>
         </div>
         <div className="sm:text-end">
-          {t.boardsHere && <p className="text-3xl font-extrabold">{t.seatsLeft}<span className="text-base font-semibold text-mute"> / {t.seats} seats left</span></p>}
-          <div className="mt-2 grid gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          {t.boardsHere && <p className="text-3xl font-extrabold max-sm:hidden">{t.seatsLeft}<span className="text-base font-semibold text-mute"> / {t.seats} seats left</span></p>}
+          <div className="mt-2 grid gap-2 sm:flex sm:flex-wrap sm:justify-end max-sm:mt-0">
             {t.canSell && <Btn kind="primary" className="max-sm:min-h-12 max-sm:text-base" disabled={t.seatsLeft === 0} onClick={() => onSell(t)}>Sell ticket</Btn>}
             {t.busConfirmed === false && t.startsHere && ["scheduled", "delayed", "boarding"].includes(t.status) && (
               <Link className="btn btn-ghost !min-h-11 !px-4 !py-1 text-sm" to={`/admin/trips?date=${dayKey(t.hereAt)}`}>Confirm bus & crew</Link>
@@ -381,54 +394,57 @@ export function CargoScreen({ me }) {
   const card = (t) => <CargoCard key={`${t.tripId}-${t.stopId}`} t={t} date={d.date} onOpen={setLoading} />;
 
   return (
+    // nk-m: the phone look (index.css); wider screens are unchanged.
+    <div className="nk-m">
     <Page
       title={d ? `Cargo · ${d.terminal.city}` : "Cargo"}
       intro="Buses leaving your terminal, from now on. Load parcels onto a bus until its voucher is generated here; then its cargo list is closed and printed for the conductor."
       actions={
-        <>
+        // Phone: the two buttons side by side, each half the width.
+        <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-[calc(100vw-2rem)] max-sm:grid-cols-2 max-sm:gap-3">
           <Link to="/admin/cargo-arrivals" className="btn btn-ghost !min-h-10 !px-4 !py-1 text-sm">Arrivals & collection</Link>
           <Link to="/admin/book-parcel" className="btn btn-gold !min-h-10 !px-4 !py-1 text-sm">Book a parcel</Link>
-        </>
+        </div>
       }
     >
-      <Filters>
+      <Filters className="max-sm:gap-2">
         {!own && (
-          <div>
+          <div className="max-sm:w-full">
             <Label htmlFor="cg-t">Terminal</Label>
             <Select id="cg-t" value={terminalId} onChange={(e) => setTerminalId(e.target.value)}
               options={[{ value: "", label: "— choose —" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
           </div>
         )}
-        <div>
+        <div className="max-sm:min-w-[8.5rem] max-sm:flex-1">
           <Label htmlFor="cg-d">Date</Label>
           <Input id="cg-d" type="date" value={date} onChange={(e) => setDate(e.target.value || pkDate())} />
         </div>
-        <Btn onClick={() => setDate(pkDate())}>Today</Btn>
-        <Btn onClick={() => setDate(pkDate(1))}>Tomorrow</Btn>
-        <Btn onClick={deps.reload}>Refresh</Btn>
+        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={() => setDate(pkDate())}>Today</Btn>
+        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={() => setDate(pkDate(1))}>Tomorrow</Btn>
+        <Btn className="max-sm:px-3 max-sm:text-xs" onClick={deps.reload}>Refresh</Btn>
       </Filters>
       <ErrorNote err={deps.err} onRetry={deps.reload} />
       {!own && !terminalId && <p className="text-sm text-mute">Choose a terminal.</p>}
       {(d?.cargoArrivals?.waiting > 0 || d?.cargoArrivals?.onTheWay > 0) && (
-        <p className="mb-3 rounded-xl border-2 border-sky-600 bg-sky-50 p-3 text-sm text-sky-900">
+        <p className="mb-3 rounded-xl border-2 border-sky-600 bg-sky-50 p-3 text-sm text-sky-900 max-sm:mb-4 max-sm:rounded-2xl max-sm:border max-sm:border-sky-200 max-sm:p-4">
           Cargo for {d.terminal.city}: <b>{d.cargoArrivals.onTheWay}</b> on the way, <b>{d.cargoArrivals.waiting}</b> waiting for collection
           {d.cargoArrivals.overdue > 0 ? <> (<b className="text-red-700">{d.cargoArrivals.overdue} overdue</b>)</> : null}.{" "}
           <Link to="/admin/cargo-arrivals" className="font-bold underline">Arrivals & collection</Link>
         </p>
       )}
       {d?.cargoWaiting > 0 && (
-        <p className="mb-3 rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="mb-3 rounded-xl border-2 border-amber-500 bg-amber-50 p-3 text-sm text-amber-900 max-sm:mb-4 max-sm:rounded-2xl max-sm:border max-sm:border-amber-200 max-sm:p-4">
           <b>{d.cargoWaiting} parcel{d.cargoWaiting === 1 ? "" : "s"}</b> booked at {d.terminal.city} {d.cargoWaiting === 1 ? "is" : "are"} waiting for a bus. Use <b>Load cargo</b> on the bus going there.
         </p>
       )}
       {past && (
-        <p className="mb-3 rounded-xl border-2 border-neutral-400 bg-neutral-100 p-3 text-sm text-neutral-800">
+        <p className="mb-3 rounded-xl border-2 border-neutral-400 bg-neutral-100 p-3 text-sm text-neutral-800 max-sm:border max-sm:border-gray-200">
           This day has passed: shown for reference. Cargo can no longer be loaded on these buses.
         </p>
       )}
       {d && <DestinationPills buses={[...mainAll, ...leftAll]} citiesOf={citiesOf} value={destCity} onChange={setDestCity} idPrefix="cg" />}
       {d && main.length === 0 && (
-        <p className="rounded-xl border border-dashed border-neutral-400 p-4 text-sm text-mute">
+        <p className="rounded-xl border border-dashed border-neutral-400 p-4 text-sm text-mute max-sm:rounded-2xl max-sm:border-gray-300 max-sm:bg-white">
           {destCity && mainAll.length > 0
             ? <>No bus taking cargo to {destCity} {d.date === d.today ? "for the rest of today" : "on this day"}.{" "}<button type="button" className="font-bold underline" onClick={() => setDestCity("")}>Show all buses</button></>
             : d.date === d.today
@@ -437,9 +453,9 @@ export function CargoScreen({ me }) {
         </p>
       )}
       {!d && deps.loading && (own || terminalId) && <SkeletonCards count={3} className="grid gap-3" />}
-      <div className="grid gap-3">{main.map(card)}</div>
+      <div className="grid gap-3 max-sm:gap-3.5">{main.map(card)}</div>
       {left.length > 0 && (
-        <details className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3">
+        <details className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3 max-sm:mt-5 max-sm:border max-sm:border-gray-200 max-sm:p-4 max-sm:shadow-sm">
           <summary className="cursor-pointer font-bold">Already left today ({left.length})</summary>
           <p className="mt-1 text-sm text-mute">Voucher generated and the time has passed: their cargo lists are closed. Open one to see or print it.</p>
           <div className="mt-3 grid gap-3">{left.map(card)}</div>
@@ -447,6 +463,7 @@ export function CargoScreen({ me }) {
       )}
       {loading && <CargoLoadWindow tripId={loading.tripId} stopId={loading.stopId} onClose={() => { setLoading(null); deps.reload(); }} />}
     </Page>
+    </div>
   );
 }
 
@@ -456,27 +473,33 @@ function CargoCard({ t, date, onOpen }) {
   const closed = t.cargo.status === "closed";
   const n = t.cargo.parcelCount;
   return (
-    <div className={`rounded-2xl border-2 bg-white p-4 ${closed ? "border-neutral-300" : late ? "border-red-600" : "border-black"}`}>
+    <div data-ui="card" className={`rounded-2xl border-2 bg-white p-4 max-sm:border max-sm:shadow-sm ${closed ? "border-neutral-300 max-sm:border-gray-200" : late ? "border-red-600 max-sm:border-red-300" : "border-black max-sm:border-gray-200"}`}>
+      {/* Phone: time and parcel count on one row, then the bus, its labels and full-width buttons. */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div>
-          <p className="text-2xl font-extrabold">
-            {time(t.hereAt)} {t.delayMinutes > 0 && <Badge tone="amber">+{t.delayMinutes} min</Badge>}
-            {dayKey(t.hereAt) !== date && <span className="ms-1 text-sm font-semibold text-mute">{dayName(t.hereAt)}</span>}
-          </p>
-          <p className="font-bold">{t.routeName}</p>
-          <p className="text-sm text-mute">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-2xl font-extrabold max-sm:text-xl max-sm:font-bold max-sm:tracking-tight">
+              {time(t.hereAt)} {t.delayMinutes > 0 && <Badge tone="amber">+{t.delayMinutes} min</Badge>}
+              {dayKey(t.hereAt) !== date && <span className="ms-1 text-sm font-semibold text-mute">{dayName(t.hereAt)}</span>}
+            </p>
+            <p className="shrink-0 text-sm text-gray-600 sm:hidden">
+              <span className="text-lg font-bold text-gray-900">{n}</span> parcel{n === 1 ? "" : "s"} on the bus
+            </p>
+          </div>
+          <p className="font-bold max-sm:mt-1 max-sm:text-sm max-sm:font-semibold">{t.routeName}</p>
+          <p className="text-sm text-mute max-sm:mt-0.5 max-sm:text-xs max-sm:leading-relaxed max-sm:text-gray-600">
             {t.busConfirmed === false ? <><b className="text-amber-800">Bus to confirm</b> (planned {t.busNo})</> : <>Bus {t.busNo}{t.fleetNo ? ` (${t.fleetNo})` : ""}</>}
             {" "}· conductor {t.conductorName ?? "–"}
           </p>
-          <div className="mt-2 flex flex-wrap gap-1">
+          <div className="mt-2 flex flex-wrap gap-1 max-sm:mt-3 max-sm:gap-1.5">
             <StatusBadge s={t.status} />
             {late && !closed && <Badge tone="red">late · not left yet</Badge>}
             {closed ? <Badge tone="green">voucher generated · cargo list closed</Badge> : <Badge tone="amber">loading open</Badge>}
           </div>
         </div>
         <div className="sm:text-end">
-          <p className="text-3xl font-extrabold">{n}<span className="text-base font-semibold text-mute"> parcel{n === 1 ? "" : "s"} on the bus</span></p>
-          <div className="mt-2 grid gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          <p className="text-3xl font-extrabold max-sm:hidden">{n}<span className="text-base font-semibold text-mute"> parcel{n === 1 ? "" : "s"} on the bus</span></p>
+          <div className="mt-2 grid gap-2 sm:flex sm:flex-wrap sm:justify-end max-sm:mt-0">
             {closed ? (
               <>
                 <Btn onClick={() => onOpen(t)}>View cargo list{t.cargo.listNo ? ` ${t.cargo.listNo}` : ""}</Btn>
