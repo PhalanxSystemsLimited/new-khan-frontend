@@ -229,16 +229,19 @@ export function CounterScreen({ me }) {
     if (ok) deps.reload();
   };
 
-  // The server sorts each bus into a section by its own clock: "upcoming" and "late" (due but not left: no voucher
-  // here yet) are the main list; "left" and "arriving" are folded below; "passing" (drop-off only) is not shown.
+  // The server sorts each bus into a section by its own clock. Main list: only buses still to come ("upcoming").
+  // Folded below: "late" (its time here has passed, no voucher here yet: Generate voucher only, no selling),
+  // "left" and "arriving". "passing" (drop-off only) is not shown. A day gone by shows everything, for reference.
   const past = d ? d.date < d.today : false;
   const all = d?.departures ?? [];
-  const mainAll = all.filter((t) => t.section === "upcoming" || t.section === "late" || (past && t.section === "left"));
+  const mainAll = all.filter((t) => t.section === "upcoming" || (past && (t.section === "late" || t.section === "left")));
+  const lateAll = past ? [] : all.filter((t) => t.section === "late");
   const leftAll = past ? [] : all.filter((t) => t.section === "left");
-  // Destination pills: the cities a ticket can be sold to on that bus from here.
+  // Destination pills: the cities a ticket can be sold to on that bus from here (counted on the buses still to come).
   const citiesOf = useCallback((t) => (t.destinations ?? []).map((x) => x.city), []);
   const going = (t) => !destCity || citiesOf(t).includes(destCity);
   const main = mainAll.filter(going);
+  const late = lateAll.filter(going);
   const left = leftAll.filter(going);
   const arriving = all.filter((t) => t.section === "arriving");
   const card = (t) => (
@@ -284,7 +287,7 @@ export function CounterScreen({ me }) {
           This day has passed: shown for reference. Tickets can no longer be sold on these buses.
         </p>
       )}
-      {d && <DestinationPills buses={[...mainAll, ...leftAll]} citiesOf={citiesOf} value={destCity} onChange={setDestCity} idPrefix="ct" />}
+      {d && <DestinationPills buses={mainAll} citiesOf={citiesOf} value={destCity} onChange={setDestCity} idPrefix="ct" />}
       {d && main.length === 0 && (
         <p className="rounded-xl border border-dashed border-neutral-400 p-4 text-sm text-mute max-sm:rounded-2xl max-sm:border-gray-300 max-sm:bg-white">
           {destCity && mainAll.length > 0 ? (
@@ -296,6 +299,15 @@ export function CounterScreen({ me }) {
       )}
       {!d && deps.loading && (me.role === "agent" || terminalId) && <SkeletonCards count={3} className="grid gap-3" />}
       <div className="grid gap-3 max-sm:gap-3.5">{main.map(card)}</div>
+      {late.length > 0 && (
+        <details data-ui="late" className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3 max-sm:mt-5 max-sm:border max-sm:border-gray-200 max-sm:p-4 max-sm:shadow-sm">
+          <summary className="cursor-pointer font-bold">Late · voucher not generated yet ({late.length})</summary>
+          <p className="mt-1 text-sm text-mute">
+            Their departure time from {d.terminal.city} has passed, so they are no longer on sale. Generate the voucher for each one that has left. If a bus is late and still here, report the delay on Trips & boarding: it comes back on sale until its new time.
+          </p>
+          <div className="mt-3 grid gap-3">{late.map(card)}</div>
+        </details>
+      )}
       {left.length > 0 && (
         <details className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3 max-sm:mt-5 max-sm:border max-sm:border-gray-200 max-sm:p-4 max-sm:shadow-sm">
           <summary className="cursor-pointer font-bold">Already left today ({left.length})</summary>
@@ -368,9 +380,10 @@ function DepartureCard({ t, date, onSell, onArrived }) {
           </p>
           <div className="mt-2 flex flex-wrap gap-1 max-sm:mt-3 max-sm:gap-1.5">
             <StatusBadge s={t.status} />
-            {late && <Badge tone="red">late · not left yet</Badge>}
+            {/* A late bus is in the folded "Late" section: a quiet label, no red, not on sale. */}
+            {late && <Badge tone="grey">time passed · not on sale</Badge>}
             {t.lastLeft && <Badge tone="blue">on route · left {t.lastLeft} {time(t.lastLeftAt)}</Badge>}
-            {t.voucher ? <Badge tone="green">voucher {t.voucher.voucherNo} · booking closed</Badge> : t.boardsHere ? <Badge tone="amber">booking open here</Badge> : null}
+            {t.voucher ? <Badge tone="green">voucher {t.voucher.voucherNo} · booking closed</Badge> : t.canSell ? <Badge tone="amber">booking open here</Badge> : null}
             {t.endsHere && <Badge>ends here</Badge>}
           </div>
         </div>
@@ -412,13 +425,17 @@ export function CargoScreen({ me }) {
   const past = d ? d.date < d.today : false;
   // Only buses that can take cargo from here (a boarding point that is not the bus's last stop).
   const all = (d?.departures ?? []).filter((t) => t.cargo);
-  const mainAll = all.filter((t) => t.section === "upcoming" || t.section === "late" || (past && t.section === "left"));
+  // As on the counter: main list = buses still to come; late ones (time passed, no voucher here yet: loading is
+  // closed, the list can be viewed) are folded below. A day gone by shows everything, for reference.
+  const mainAll = all.filter((t) => t.section === "upcoming" || (past && (t.section === "late" || t.section === "left")));
+  const lateAll = past ? [] : all.filter((t) => t.section === "late");
   const leftAll = past ? [] : all.filter((t) => t.section === "left");
   // Destination pills: every city the bus drops at after here (parcels need no fare).
   const [destCity, setDestCity] = useTabState("nk-cargo-dest", "");
   const citiesOf = useCallback((t) => t.goesTo ?? (t.destinations ?? []).map((x) => x.city), []);
   const going = (t) => !destCity || citiesOf(t).includes(destCity);
   const main = mainAll.filter(going);
+  const late = lateAll.filter(going);
   const left = leftAll.filter(going);
   const card = (t) => <CargoCard key={`${t.tripId}-${t.stopId}`} t={t} date={d.date} onOpen={setLoading} />;
 
@@ -471,7 +488,7 @@ export function CargoScreen({ me }) {
           This day has passed: shown for reference. Cargo can no longer be loaded on these buses.
         </p>
       )}
-      {d && <DestinationPills buses={[...mainAll, ...leftAll]} citiesOf={citiesOf} value={destCity} onChange={setDestCity} idPrefix="cg" />}
+      {d && <DestinationPills buses={mainAll} citiesOf={citiesOf} value={destCity} onChange={setDestCity} idPrefix="cg" />}
       {d && main.length === 0 && (
         <p className="rounded-xl border border-dashed border-neutral-400 p-4 text-sm text-mute max-sm:rounded-2xl max-sm:border-gray-300 max-sm:bg-white">
           {destCity && mainAll.length > 0
@@ -483,6 +500,15 @@ export function CargoScreen({ me }) {
       )}
       {!d && deps.loading && (own || terminalId) && <SkeletonCards count={3} className="grid gap-3" />}
       <div className="grid gap-3 max-sm:gap-3.5">{main.map(card)}</div>
+      {late.length > 0 && (
+        <details data-ui="late" className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3 max-sm:mt-5 max-sm:border max-sm:border-gray-200 max-sm:p-4 max-sm:shadow-sm">
+          <summary className="cursor-pointer font-bold">Late · voucher not generated yet ({late.length})</summary>
+          <p className="mt-1 text-sm text-mute">
+            Their departure time from {d.terminal.city} has passed, so loading is closed. The counter generates the voucher. If a bus is late and still here, the delay is reported on Trips & boarding: loading opens again until its new time.
+          </p>
+          <div className="mt-3 grid gap-3">{late.map(card)}</div>
+        </details>
+      )}
       {left.length > 0 && (
         <details className="mt-4 rounded-2xl border-2 border-neutral-300 bg-white p-3 max-sm:mt-5 max-sm:border max-sm:border-gray-200 max-sm:p-4 max-sm:shadow-sm">
           <summary className="cursor-pointer font-bold">Already left today ({left.length})</summary>
@@ -502,7 +528,7 @@ function CargoCard({ t, date, onOpen }) {
   const closed = t.cargo.status === "closed";
   const n = t.cargo.parcelCount;
   return (
-    <div data-ui="card" className={`rounded-2xl border-2 bg-white p-4 max-sm:border max-sm:shadow-sm ${closed ? "border-neutral-300 max-sm:border-gray-200" : late ? "border-red-600 max-sm:border-red-300" : "border-black max-sm:border-gray-200"}`}>
+    <div data-ui="card" className={`rounded-2xl border-2 bg-white p-4 max-sm:border max-sm:shadow-sm ${closed || late ? "border-neutral-300 max-sm:border-gray-200" : "border-black max-sm:border-gray-200"}`}>
       {/* Phone: time and parcel count on one row, then the bus, its labels and full-width buttons. */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div>
@@ -522,8 +548,13 @@ function CargoCard({ t, date, onOpen }) {
           </p>
           <div className="mt-2 flex flex-wrap gap-1 max-sm:mt-3 max-sm:gap-1.5">
             <StatusBadge s={t.status} />
-            {late && !closed && <Badge tone="red">late · not left yet</Badge>}
-            {closed ? <Badge tone="green">voucher generated · cargo list closed</Badge> : <Badge tone="amber">loading open</Badge>}
+            {closed ? (
+              <Badge tone="green">voucher generated · cargo list closed</Badge>
+            ) : late ? (
+              <Badge tone="grey">time passed · loading closed</Badge>
+            ) : (
+              <Badge tone="amber">loading open</Badge>
+            )}
           </div>
         </div>
         <div className="sm:text-end">
@@ -534,6 +565,9 @@ function CargoCard({ t, date, onOpen }) {
                 <Btn onClick={() => onOpen(t)}>View cargo list{t.cargo.listNo ? ` ${t.cargo.listNo}` : ""}</Btn>
                 {t.cargo.listId && <a className="btn btn-gold !min-h-10 !px-4 !py-1 text-sm" href={`/admin/cargo-list/${t.cargo.listId}`} target="_blank" rel="noreferrer">Print list</a>}
               </>
+            ) : late ? (
+              // Loading is closed at the departure time: the list (if any) can still be looked at.
+              <Btn onClick={() => onOpen(t)}>View cargo list{n > 0 ? ` (${n})` : ""}</Btn>
             ) : (
               <Btn kind="primary" onClick={() => onOpen(t)}>{n > 0 ? `Load cargo (${n})` : "Load cargo"}</Btn>
             )}
