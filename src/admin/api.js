@@ -92,7 +92,7 @@ export const adminApi = {
     send("PUT", `/routes/${id}/stops`, {
       stops,
       ...(flags.deleteFares ? { deleteFares: true } : {}),
-      ...(flags.confirmTimesChange ? { confirmTimesChange: true } : {}),
+      ...(flags.confirmTimesChange ? { confirmTimesChange: true } : {}), ...(flags.confirmStopsChange ? { confirmStopsChange: true } : {}),
     }),
   deleteRoute: (id) => send("DELETE", `/routes/${id}`),
   fares: (routeId) => get(`/fares${qs({ routeId })}`).then((r) => r.data),

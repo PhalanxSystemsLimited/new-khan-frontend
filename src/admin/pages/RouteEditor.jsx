@@ -213,7 +213,7 @@ export function RouteEditor({ title, route, terminals, schedules = [], onClose, 
     let res = null;
     const ok = await act(async () => {
       let flags = {};
-      for (let tries = 0; tries < 3; tries++) {
+      for (let tries = 0; tries < 4; tries++) {
         try {
           res = await adminApi.replaceStops(route.id, stops, flags);
           return;
@@ -230,13 +230,26 @@ export function RouteEditor({ title, route, terminals, schedules = [], onClose, 
               return;
             }
             flags = { ...flags, confirmTimesChange: true };
+          } else if (e?.code === "STOPS_CHANGE_BOOKED") {
+            if (!(await ask("Change the stops of a route with bookings?", e.message, { confirm: "Save the stops", danger: false }))) {
+              declined = true;
+              return;
+            }
+            flags = { ...flags, confirmStopsChange: true };
           } else throw e;
         }
       }
     });
     setBusy(false);
     if (!ok || declined) return;
-    toast("Stops saved", { body: res?.inPlace ? "The route's fares are kept." : "", duration: 4000 });
+    // A new stop needs its fares before it can be sold: say so.
+    const addedStops = res?.added ?? [];
+    toast("Stops saved", {
+      body: addedStops.length
+        ? `The route's fares are kept. Set the fares for ${addedStops.join(", ")} on the Fares page: until then it cannot be sold.`
+        : res?.inPlace ? "The route's fares are kept." : "",
+      duration: addedStops.length ? 9000 : 4000,
+    });
     onSaved();
     onClose();
   }
@@ -263,7 +276,9 @@ export function RouteEditor({ title, route, terminals, schedules = [], onClose, 
       ) : (
         <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
           Changing travel times, stays, km or Boards / Drops keeps the fares, and works after tickets are sold (booked tickets show the new times).
-          Adding, removing or reordering stops is only possible while the route has no bookings, and deletes its fares.
+          New stops can be added anywhere after the first stop, also after tickets are sold: sold tickets and fares stay, and the new stop
+          needs its own fares. A stop can be removed only if nothing was ever sold there. Changing the first stop or the order of the
+          stops is only possible while the route has no bookings.
         </p>
       )}
 

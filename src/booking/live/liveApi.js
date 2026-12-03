@@ -63,6 +63,8 @@ const PASS_THROUGH = [
   // Admin panel: "Save stops" would delete the route's fares, or change booked tickets' times (asked first);
   // a Delete refused because the record is used.
   "FARES_WOULD_BE_DELETED", "TIMES_CHANGE_BOOKED", "IN_USE",
+  // Stops added / removed on a booked route (asked first); a new last stop while a bus of the route is on the road.
+  "STOPS_CHANGE_BOOKED", "BUS_ON_ROAD",
 ];
 
 function toApiError(status, body) {
