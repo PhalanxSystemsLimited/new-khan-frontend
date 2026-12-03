@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { usePageMeta } from "../components/parts";
 import { href } from "../lib/links";
@@ -10,6 +11,14 @@ export function NotFound() {
   const lang = useLang();
   const ur = lang === "ur";
   usePageMeta(notFoundTitle(lang));
+  // Keep a wrong address out of search results (the pre-rendered 404.html carries the same tag).
+  useEffect(() => {
+    const m = document.createElement("meta");
+    m.name = "robots";
+    m.content = "noindex";
+    document.head.appendChild(m);
+    return () => m.remove();
+  }, []);
   return (
     <div className="container-nk pk-section">
       <div className="pk-card" style={{ padding: 28 }}>

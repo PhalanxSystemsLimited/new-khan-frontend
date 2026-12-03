@@ -129,6 +129,9 @@ export function AuthDialog({ lang, open, onClose, onSuccess }) {
 
   return (
     <dialog ref={dlg} onClose={onClose} aria-labelledby="auth-h" className="m-auto w-[min(92vw,26rem)] rounded-2xl border-2 border-black p-0 backdrop:bg-black/60" dir={lang === "ur" ? "rtl" : "ltr"}>
+      {/* Drawn only while open: a closed dialog's "Sign in to New Khan" heading would otherwise sit in every
+          page's HTML for search engines (what was typed is kept: it lives in this component, not the form). */}
+      {open && (
       <form onSubmit={submit} className="p-6" noValidate>
         <div className="flex items-start justify-between gap-3">
           <h2 id="auth-h" className="h3 text-black">{t("title")}</h2>
@@ -229,6 +232,7 @@ export function AuthDialog({ lang, open, onClose, onSuccess }) {
           </button>
         )}
       </form>
+      )}
     </dialog>
   );
 }

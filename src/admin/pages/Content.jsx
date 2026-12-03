@@ -28,7 +28,7 @@ const SECTIONS = [
 
 const LABELS = {
   en: "English", ur: "Urdu", name: "Name", title: "Title", body: "Text", summary: "Summary", h: "Heading", p: "Paragraphs", list: "Bullet points",
-  q: "Question", a: "Answer", id: "ID (used in page addresses and photo names; lowercase-with-hyphens)", image: "Photo (path under /images, or https:// link)",
+  q: "Question", a: "Answer", id: "ID (used in page addresses and photo names; lowercase-with-hyphens)", image: "Photo (path under /images, or https:// link)", alt: "What the photo shows (read by Google and screen readers)",
   helpline: "Helpline, as shown", helplineTel: "Helpline for dialling (+92…)", whatsapp: "WhatsApp number (digits only, 92…)", email: "Email",
   bookmeUrl: "Bookme link", address: "Address", addressUr: "Address in Urdu", street: "Street", city: "City", region: "Province", country: "Country",
   helplineHours: "Helpline hours", social: "Social links", facebook: "Facebook", instagram: "Instagram", youtube: "YouTube", founded: "Founded (year)",

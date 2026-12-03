@@ -13,16 +13,23 @@
       name="description"
       content="Air-conditioned intercity buses from Lahore to Sargodha, Mianwali, Bhakkar, Chashma, Esakhel, DI Khan and Multan. Running since 1956."
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- English: DM Sans (text), Bricolage Grotesque (headlines), Caveat (hand-drawn map). Urdu: Nastaliq (text), Naskh (controls). -->
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Caveat:wght@500;600;700&family=DM+Sans:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap"
-    />
+    <!-- Fonts: served from this site (src/main.jsx). English: DM Sans (text), Bricolage Grotesque (headlines), Caveat
+         (hand-drawn map). Urdu: Nastaliq (text), Naskh (controls). The build adds a preload for the two Latin fonts
+         seen first (scripts/postbuild.mjs). -->
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // fitToScreen from src/main.jsx, run before the first paint so a pre-rendered page is drawn at its final size.
+      (function () {
+        var d = document.documentElement, r = document.getElementById("root");
+        var work = /^\/(admin|r|t)(\/|$)/.test(location.pathname);
+        d.classList.toggle("nk-site", !work);
+        var w = d.clientWidth, h = window.innerHeight;
+        var z = w >= 1024 && !work ? Math.max(0.7, Math.min(Math.max(w, 1440) / 1440, h / 850, 2.4)) : 1;
+        if (Math.abs(z - 1) >= 0.005) r.style.zoom = z.toFixed(4);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

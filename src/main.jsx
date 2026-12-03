@@ -1,6 +1,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { loadSiteContent } from "./lib/content";
+// Fonts served from this site (variable: one file per script covers every weight). A browser downloads only the
+// scripts a page uses (unicode-range): the Urdu files only where Urdu text is shown.
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/caveat";
+import "@fontsource-variable/noto-nastaliq-urdu";
+import "@fontsource-variable/noto-naskh-arabic";
 import "./index.css";
 import "./mobile.css"; // phone layout only (under 768px)
 
@@ -40,10 +47,24 @@ for (const method of ["pushState", "replaceState"]) {
 // they are imported (links, route lists...) see the saved version.
 loadSiteContent()
   .then(() => import("./App"))
-  .then(({ default: App }) =>
+  .then(({ default: App }) => {
+    // A pre-rendered page (scripts/postbuild.mjs) is already on screen and has played its entrance animations:
+    // the live app replaces it without playing them again, until the first move to another page.
+    if (root.hasChildNodes()) {
+      const html = document.documentElement;
+      html.classList.add("nk-handover");
+      const done = () => html.classList.remove("nk-handover");
+      window.addEventListener("popstate", done, { once: true });
+      const push = history.pushState;
+      history.pushState = (...args) => {
+        done();
+        history.pushState = push;
+        return push(...args);
+      };
+    }
     createRoot(root).render(
       <StrictMode>
         <App />
       </StrictMode>,
-    ),
-  );
+    );
+  });

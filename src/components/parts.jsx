@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { createContext, useContext, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { PLACEHOLDER, company } from "../data/site";
 import { u } from "../lib/i18n";
@@ -128,10 +128,29 @@ export function Breadcrumbs({ lang, items }) {
   );
 }
 
-/** Sets the browser tab title ("<title> | New Khan") and the meta description for a page. */
-export function usePageMeta(title, description) {
+export const DEFAULT_TITLE = "New Khan | Intercity AC buses since 1956";
+export const DEFAULT_DESCRIPTION =
+  "Air-conditioned intercity buses from Lahore to Sargodha, Mianwali, Bhakkar, Chashma, Esakhel, DI Khan and Multan. Running since 1956.";
+
+/**
+ * While the build pre-renders a page (src/entry-server.jsx), the page's title and description are written here
+ * so they go into that page's HTML. In the browser it is null.
+ */
+export const PageMetaContext = createContext(null);
+
+/**
+ * Sets the browser tab title ("<title> | New Khan", or the title as given with { full: true }) and the meta
+ * description for a page (the site's general description when the page has none).
+ */
+export function usePageMeta(title, description, { full = false } = {}) {
+  const text = !title ? DEFAULT_TITLE : full ? title : `${title} | New Khan`;
+  const ssr = useContext(PageMetaContext);
+  if (ssr) {
+    ssr.title = text;
+    ssr.description = description || DEFAULT_DESCRIPTION;
+  }
   useEffect(() => {
-    document.title = title ? `${title} | New Khan` : "New Khan | Intercity AC buses since 1956";
-    if (description) document.querySelector('meta[name="description"]')?.setAttribute("content", description);
-  }, [title, description]);
+    document.title = text;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", description || DEFAULT_DESCRIPTION);
+  }, [text, description]);
 }

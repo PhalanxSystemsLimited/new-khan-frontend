@@ -1,12 +1,13 @@
 @import "tailwindcss";
 
-/* Font families (loaded from Google Fonts in index.html). In the Next.js site these came from next/font. */
+/* Font families, served from this site (@fontsource-variable packages, imported in main.jsx): the same variable
+   fonts Google Fonts served, without its render-blocking stylesheet. */
 :root {
-  --font-dmsans: "DM Sans";
-  --font-display: "Bricolage Grotesque";
-  --font-caveat: "Caveat";
-  --font-urdu: "Noto Nastaliq Urdu";
-  --font-urdu-ui: "Noto Naskh Arabic";
+  --font-dmsans: "DM Sans Variable", "DM Sans";
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque";
+  --font-caveat: "Caveat Variable", "Caveat";
+  --font-urdu: "Noto Nastaliq Urdu Variable", "Noto Nastaliq Urdu";
+  --font-urdu-ui: "Noto Naskh Arabic Variable", "Noto Naskh Arabic";
 }
 
 @theme {
@@ -525,11 +526,11 @@ html[dir="rtl"] .ftile { --rtl: -1; }
    Dark only for "screens": the departure board, the route map, the closing band.
    Urdu (Nastaliq) echoes English headings. The live site's components sit inside these frames. */
 :root {
-  --font-dmsans: "DM Sans";
-  --font-display: "Bricolage Grotesque";
-  --font-caveat: "Caveat";
-  --font-urdu: "Noto Nastaliq Urdu";
-  --font-urdu-ui: "Noto Naskh Arabic";
+  --font-dmsans: "DM Sans Variable", "DM Sans";
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque";
+  --font-caveat: "Caveat Variable", "Caveat";
+  --font-urdu: "Noto Nastaliq Urdu Variable", "Noto Nastaliq Urdu";
+  --font-urdu-ui: "Noto Naskh Arabic Variable", "Noto Naskh Arabic";
   --pk-ink: #15181b;
   --pk-ink2: #3a3f45;
   --pk-mute: #545b62;
@@ -941,3 +942,7 @@ html[lang="ur"] .pk-main .h1 { font: 700 clamp(30px, 4vw, 46px)/1.9 var(--font-u
   .nk-rise, .nk-bar-x, .nk-bar-y { animation: none; }
   .nk-lift, .nk-lift:hover { transition: none; transform: none; }
 }
+
+/* A pre-rendered page has already played its one-time entrance animations; when the live app takes its place
+   (src/main.jsx) they are not played again. Looping and scroll-linked animations are left alone. */
+.nk-handover :is(.enter, .draw, .board-row, .rmap .dot) { animation: none !important; }

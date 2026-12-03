@@ -228,7 +228,7 @@ export function JourneySection({ lang }) {
                       className="jphoto relative mx-auto max-w-[460px] border-[2.5px] border-[#1b1e21] bg-[#ffffff] p-2.5 pb-10 shadow-[5px_5px_0_#1b1e21]"
                     >
                       <span aria-hidden className="jtape absolute -top-3.5 left-1/2 h-7 w-24 border border-[#1b1e21]/30 bg-[#c5ccd3]/60" />
-                      <img src={h.image} alt="" width={1000} height={664} loading="lazy" decoding="async" className={`${today ? "" : "jsketch"} aspect-[16/10] h-auto w-full border-2 border-[#1b1e21] object-cover`} />
+                      <img src={h.image} alt={h.alt?.[lang] || h.text[lang]} width={1000} height={664} loading="lazy" decoding="async" className={`${today ? "" : "jsketch"} aspect-[16/10] h-auto w-full border-2 border-[#1b1e21] object-cover`} />
                       <figcaption className="ltr absolute inset-x-0 bottom-1.5 text-center font-hand text-xl font-bold">{yearOf(h.year)}</figcaption>
                     </div>
                   </figure>

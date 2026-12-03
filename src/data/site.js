@@ -103,9 +103,9 @@ export let promises = [{title:{en:"A ticket number for every seat",ur:"ہر سی
   {title:{en:"Someone answers",ur:"ہم جواب دیتے ہیں"},body:{en:"Call the helpline or message us on WhatsApp. If your problem is not fixed, ask for a supervisor.",ur:"ہیلپ لائن پر کال کریں یا واٹس ایپ پر پیغام بھیجیں۔ اگر مسئلہ حل نہ ہو تو سپروائزر سے بات کروانے کا کہیں۔"}}];
 
 /** "Our journey" stops. */
-export let heritage = [{year:"1956",text:{en:"New Khan starts running intercity buses from Lahore.",ur:"نیو خان نے لاہور سے دوسرے شہروں کے لیے بس سروس شروع کی۔"},image:"/images/journey/y1956.webp"},
-  {year:"1983",text:{en:"New Khan introduces air-conditioned buses on its routes.",ur:"نیو خان نے اپنے روٹس پر اے سی بسیں متعارف کرائیں۔"},image:"/images/journey/y1983.webp"},
-  {year:"Today",text:{en:"Daily air-conditioned departures from Lahore, with terminals in every city we serve.",ur:"لاہور سے روزانہ اے سی روانگیاں، اور ہم جس شہر میں جاتے ہیں وہاں ہمارا ٹرمینل۔"},image:"/images/journey/today-2026.webp"}];
+export let heritage = [{year:"1956",text:{en:"New Khan starts running intercity buses from Lahore.",ur:"نیو خان نے لاہور سے دوسرے شہروں کے لیے بس سروس شروع کی۔"},image:"/images/journey/y1956.webp",alt:{en:"Passengers boarding an early intercity bus in old Lahore",ur:"پرانے لاہور میں ایک پرانی بس میں سوار ہوتے مسافر"}},
+  {year:"1983",text:{en:"New Khan introduces air-conditioned buses on its routes.",ur:"نیو خان نے اپنے روٹس پر اے سی بسیں متعارف کرائیں۔"},image:"/images/journey/y1983.webp",alt:{en:"A green and cream air-conditioned coach at a bus terminal",ur:"بس ٹرمینل پر سبز اور کریم رنگ کی اے سی کوچ"}},
+  {year:"Today",text:{en:"Daily air-conditioned departures from Lahore, with terminals in every city we serve.",ur:"لاہور سے روزانہ اے سی روانگیاں، اور ہم جس شہر میں جاتے ہیں وہاں ہمارا ٹرمینل۔"},image:"/images/journey/today-2026.webp",alt:{en:"A New Khan air-conditioned coach in grey and white",ur:"سرمئی اور سفید رنگ کی نیو خان اے سی کوچ"}}];
 
 export let team = [{id:"drivers",image:"/images/team/drivers-2026.webp",title:{en:"Our drivers",ur:"ہمارے ڈرائیور"},body:{en:"Behind the wheel on every route.",ur:"ہر روٹ پر اسٹیئرنگ سنبھالے ہوئے۔"}},
   {id:"counter",image:"/images/team/counter-2026.webp",title:{en:"Counter team",ur:"کاؤنٹر ٹیم"},body:{en:"Here to help you at every terminal.",ur:"ہر ٹرمینل پر آپ کی مدد کے لیے حاضر۔"}},

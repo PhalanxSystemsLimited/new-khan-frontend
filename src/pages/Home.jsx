@@ -12,8 +12,14 @@ import { useLang } from "../lib/useLang";
 /** Home page, Pakka design: paper hero beside the coach, promises, departure board and route map as dark "screens". */
 export default function Home() {
   const lang = useLang();
-  usePageMeta();
   const ur = lang === "ur";
+  usePageMeta(
+    ur ? "نیو خان بس سروس | لاہور سے میانوالی، ڈیرہ اسماعیل خان، سرگودھا" : "New Khan Bus Service | Lahore to Mianwali, DI Khan, Sargodha",
+    ur
+      ? "لاہور سے سرگودھا، میانوالی، بھکر، چشمہ، عیسیٰ خیل، ڈیرہ اسماعیل خان اور ملتان کے لیے اے سی بسیں۔ 1956 سے رواں دواں۔ آن لائن سیٹ بُک کریں۔"
+      : "Air-conditioned intercity buses from Lahore to Sargodha, Mianwali, Bhakkar, Chashma, Esakhel, DI Khan and Multan. Running since 1956. Book your seat online.",
+    { full: true },
+  );
   const heroRef = useHeroFit();
 
   return (
@@ -27,6 +33,8 @@ export default function Home() {
               <p className="pk-hero-ur enter" lang="ur" style={{ "--d": 1 }}>پکی سیٹ۔ پکا ٹکٹ۔</p>
             )}
             <h1 className="enter" style={{ "--d": 2 }}>
+              {/* Read by search engines and screen readers; the page looks the same. */}
+              <span className="sr-only">{xt(lang, "New Khan: intercity bus service from Lahore since 1956. ", "نیو خان: 1956 سے لاہور سے دوسرے شہروں کے لیے بس سروس۔ ")}</span>
               {xt(lang, "Your seat.", "پکی سیٹ۔")}
               <br />
               <span className="pk-underline">
@@ -55,7 +63,13 @@ export default function Home() {
 
           <div className="pk-hero-media">
             <div className="pk-frame pk-video">
-              <img src="/images/hero-coach.webp" alt="" fetchpriority="high" />
+              <img
+                src="/images/hero-coach.webp"
+                alt={xt(lang, "A New Khan air-conditioned coach on the highway", "ہائی وے پر نیو خان کی اے سی کوچ")}
+                width={1920}
+                height={1072}
+                fetchpriority="high"
+              />
               <AutoVideo src="/images/hero-coach.mp4" className="absolute inset-0 h-full w-full object-cover object-[62%_50%]" />
             </div>
             {/* A ticket stub laid over the photo: the promise in one object */}

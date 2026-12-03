@@ -91,6 +91,14 @@ function Book({ title, Screen }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}
+
+/** Every page of the site. Also drawn at build time (src/entry-server.jsx) to pre-render the public pages. */
+export function AppRoutes() {
+  return (
       <Routes>
         <Route path="/" element={<Navigate to="/en" replace />} />
         {/* Email links (confirm account, reset password) land here; keep what Supabase put after # and ?. */}
@@ -148,6 +156,5 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
-    </BrowserRouter>
   );
 }
