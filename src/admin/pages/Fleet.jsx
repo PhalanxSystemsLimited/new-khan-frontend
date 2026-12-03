@@ -301,9 +301,12 @@ export function Locations() {
   const termFields = [
     { name: "cityId", label: "City", type: "select", numeric: true, required: true, options: cities.map((c) => ({ value: c.id, label: c.name })) },
     { name: "name", label: "Name", type: "text", required: true, placeholder: "New Khan Mianwali Terminal" },
-    { name: "code", label: "Code", type: "text", required: true, placeholder: "NK-MWI" },
+    // Optional: left empty, the system makes one from the city (NK-MUL, then NK-MUL-2 ...).
+    { name: "code", label: "Code", type: "text", placeholder: "NK-MWI", hint: "Optional. Leave empty and one is made from the city (e.g. NK-MUL)." },
     { name: "address", label: "Address", type: "textarea" },
-    { name: "phone", label: "Phone", type: "text" },
+    // The same mobile-number box as bookings (0300 1234567, 11 digits, told what is wrong); optional, and emptying
+    // it on Edit removes the number.
+    { name: "phone", label: "Phone (mobile)", type: "phone", nullable: true },
     { name: "latitude", label: "Latitude", type: "number", min: -90, max: 90 },
     { name: "longitude", label: "Longitude", type: "number", min: -180, max: 180 },
     { name: "isActive", label: "Active", type: "checkbox", checkLabel: "In use" },
