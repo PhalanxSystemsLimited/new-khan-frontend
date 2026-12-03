@@ -59,6 +59,14 @@ const allowed = (level, role) => {
   return ADMIN.includes(role);
 };
 
+/**
+ * The screens counter, cargo and conductor staff use on their phones get the phone design (index.css, .nk-m:
+ * thin grey lines, 44 px fields, forms filling the screen). Only on phone-sized screens; admin pages, desktops and
+ * tablets keep their look. Counter and Cargo also set it themselves.
+ */
+const PHONE_PAGES = new Set(["counter", "trips", "bookings", "trip-vouchers", "conductor", "my-trips", "cargo-desk", "book-parcel", "parcels", "cargo-lists", "cargo-arrivals"]);
+const phoneLook = (path, el) => (PHONE_PAGES.has(path) ? <div className="nk-m">{el}</div> : el);
+
 /** Menu: [path, label, who may open it, element]. */
 const MENU = [
   ["Operations", [
@@ -254,17 +262,27 @@ function Shell({ me }) {
   // Each role opens on its own screen.
   const home = { agent: "counter", cargo: "cargo-desk", driver: "my-trips", conductor: "conductor", manager: "board" }[me.role] ?? "";
 
+  // Phone (max-sm): who is signed in at the top (the top bar has no room for it), bigger rows, the open page as a
+  // dark pill, and tapping a row always closes the menu. Wider screens unchanged.
   const nav = (
-    <nav aria-label="Admin" className="grid gap-4">
+    <nav aria-label="Admin" className="grid gap-4 max-sm:gap-5">
+      <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm sm:hidden">
+        <p className="font-semibold text-gray-900">{me.fullName || me.email}</p>
+        <p className="text-xs text-gray-600">
+          {ROLE_NAME[me.role] ?? me.role}
+          {me.terminalName ? ` · ${me.terminalName}` : ""}
+        </p>
+      </div>
       {groups.map(([g, items]) => (
         <div key={g}>
-          <p className="mb-1 px-3 text-[11px] font-bold uppercase tracking-widest text-neutral-500">{g}</p>
+          <p className="mb-1 px-3 text-[11px] font-bold uppercase tracking-widest text-neutral-500 max-sm:font-semibold max-sm:text-gray-500">{g}</p>
           {items.map(([p, label]) => (
             <NavLink
               key={p}
               to={`/admin${p ? `/${p}` : ""}`}
               end
-              className={({ isActive }) => `block rounded-lg px-3 py-2 text-sm font-semibold no-underline ${isActive ? "bg-black text-white" : "text-black hover:bg-neutral-200"}`}
+              onClick={() => setOpen(false)}
+              className={({ isActive }) => `block rounded-lg px-3 py-2 text-sm font-semibold no-underline max-sm:flex max-sm:min-h-12 max-sm:items-center max-sm:rounded-xl max-sm:px-4 max-sm:text-base ${isActive ? "bg-black text-white max-sm:bg-gray-900" : "text-black hover:bg-neutral-200 max-sm:text-gray-900 max-sm:active:bg-gray-100"}`}
             >
               {label}
             </NavLink>
@@ -300,16 +318,16 @@ function Shell({ me }) {
         </div>
       </header>
       <div className="flex">
-        <aside className={`${open ? "block" : "hidden"} fixed inset-x-0 top-[52px] z-20 max-h-[calc(100vh-52px)] max-sm:top-14 max-sm:max-h-[calc(100vh-56px)] overflow-y-auto border-b-2 border-black bg-white p-3 lg:sticky lg:block lg:h-[calc(100vh-52px)] lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-e-2`}>
+        <aside className={`${open ? "block" : "hidden"} fixed inset-x-0 top-[52px] z-20 max-h-[calc(100vh-52px)] max-sm:top-14 max-sm:bottom-0 max-sm:max-h-none max-sm:border-b-0 max-sm:p-4 overflow-y-auto border-b-2 border-black bg-white p-3 lg:sticky lg:block lg:h-[calc(100vh-52px)] lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-e-2`}>
           {nav}
         </aside>
         <main className="min-w-0 flex-1 p-4 sm:p-6">
           <Routes>
             {groups.flatMap(([, items]) => items).map(([p, label, , El]) => (
-              <Route key={p} path={p || "/"} element={<Titled title={label}><El me={me} isAdmin={isAdmin} isManager={isManager} /></Titled>} />
+              <Route key={p} path={p || "/"} element={<Titled title={label}>{phoneLook(p, <El me={me} isAdmin={isAdmin} isManager={isManager} />)}</Titled>} />
             ))}
             {isAdmin && <Route path="round-trips/:id" element={<RoundTripEditor />} />}
-            {!["conductor", "cargo"].includes(me.role) && <Route path="trip-vouchers/:id" element={<TripVoucherDetail me={me} isManager={isManager} />} />}
+            {!["conductor", "cargo"].includes(me.role) && <Route path="trip-vouchers/:id" element={phoneLook("trip-vouchers", <TripVoucherDetail me={me} isManager={isManager} />)} />}
             <Route path="*" element={<Navigate to={`/admin${home ? `/${home}` : ""}`} replace />} />
           </Routes>
         </main>

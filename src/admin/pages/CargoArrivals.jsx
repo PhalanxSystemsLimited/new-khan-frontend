@@ -211,7 +211,7 @@ export function CargoArrivals({ me }) {
                     {g.late && <Badge tone="red">Due over 2 hours ago: check the bus</Badge>}
                     <span className="text-mute">{g.received} of {g.parcels.length} received</span>
                   </div>
-                  <Table
+                  <Table cardsOnPhone
                     rows={g.parcels}
                     cols={[
                       {
@@ -246,7 +246,7 @@ export function CargoArrivals({ me }) {
           </Section>
 
           <Section title={`Waiting for collection (${v.waiting.length})`}>
-            <Table
+            <Table cardsOnPhone
               rows={v.waiting}
               empty="Nothing waiting for collection."
               cols={[
@@ -270,7 +270,7 @@ export function CargoArrivals({ me }) {
           </Section>
 
           <Section title={`Handed over today (${v.handedOver.length})`}>
-            <Table
+            <Table cardsOnPhone
               rows={v.handedOver}
               empty="None yet today."
               cols={[

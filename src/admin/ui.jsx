@@ -241,7 +241,7 @@ export function Page({ title, intro, actions, children }) {
           <h1 className="text-2xl font-extrabold text-black">{title}</h1>
           {intro && <p className="mt-1 max-w-3xl text-sm text-mute">{intro}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div data-ui="page-actions" className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       <div className="mt-5">{children}</div>
     </div>
@@ -254,7 +254,7 @@ export function Section({ title, actions, children }) {
       {(title || actions) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           {title && <h2 className="text-lg font-bold text-black">{title}</h2>}
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          {actions && <div data-ui="section-actions" className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
       {children}
@@ -381,8 +381,12 @@ export function Table({ cols, rows, empty = "Nothing here yet.", loading = false
 }
 
 /** Centred dialog (native <dialog>: focus trap and Escape for free). Rendered only while open. `wide`, or size="xl" (the counter sale). */
-/** `fullOnPhone`: on a phone-sized screen the window fills the whole screen (the counter's sell window). */
-export function Modal({ title, onClose, children, wide = false, size, fullOnPhone = false }) {
+/**
+ * `fullOnPhone`: on a phone-sized screen the window fills the whole screen (the counter's sell window).
+ * `small`: a yes / no question (useConfirm). On the staff phone screens (.nk-m in index.css) every other window
+ * fills the phone screen; a small one stays a centred box.
+ */
+export function Modal({ title, onClose, children, wide = false, size, fullOnPhone = false, small = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const d = ref.current;
@@ -391,6 +395,7 @@ export function Modal({ title, onClose, children, wide = false, size, fullOnPhon
   return (
     <dialog
       ref={ref}
+      data-phone={small ? "small" : "full"}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -418,7 +423,7 @@ export function useConfirm() {
     setState(null);
   };
   const node = state && (
-    <Modal title={state.title} onClose={() => close(false)}>
+    <Modal small title={state.title} onClose={() => close(false)}>
       <p className="text-neutral-800">{state.body}</p>
       <div className="mt-5 flex flex-wrap gap-2">
         <Btn kind={state.danger ? "danger" : "primary"} onClick={() => close(true)}>{state.confirm}</Btn>
@@ -602,4 +607,4 @@ export function useForm() {
 }
 
 /** Small filter row wrapper. */
-export const Filters = ({ children, className = "" }) => <div className={`mb-4 flex flex-wrap items-end gap-3 ${className}`}>{children}</div>;
+export const Filters = ({ children, className = "" }) => <div data-ui="filters" className={`mb-4 flex flex-wrap items-end gap-3 ${className}`}>{children}</div>;

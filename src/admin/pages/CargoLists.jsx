@@ -124,7 +124,7 @@ export function CargoLoadWindow({ tripId, stopId, onClose, onChanged }) {
           {v.list && <ListTotals t={v.list} />}
           <div>
             <h3 className="mb-2 font-bold">On this bus's list {v.list ? `(${v.parcels.length})` : ""}</h3>
-            <Table
+            <Table cardsOnPhone
               rows={v.parcels}
               empty={v.canEdit ? "No parcels yet. Add them above, or from the parcels waiting below." : "No parcels."}
               cols={cols(v.canEdit ? (p) => <Btn small kind="danger" disabled={busy} onClick={() => remove(p)}>Take off</Btn> : null)}
@@ -135,7 +135,7 @@ export function CargoLoadWindow({ tripId, stopId, onClose, onChanged }) {
             <div>
               <h3 className="mb-1 font-bold">Waiting at {v.stop.city} for this bus ({v.waiting.length})</h3>
               <p className="mb-2 text-xs text-mute">Parcels booked here going to {v.destinations.map((d) => d.city).join(", ")}.</p>
-              <Table
+              <Table cardsOnPhone
                 rows={v.waiting}
                 empty="Nothing waiting for this bus's stops."
                 cols={cols((p) => <Btn small disabled={busy} onClick={() => add(p.parcelNo)}>Add</Btn>)}
@@ -225,7 +225,7 @@ export function CargoLists() {
         <Btn onClick={list.reload}>Refresh</Btn>
       </Filters>
       <ErrorNote err={list.err} onRetry={list.reload} />
-      <Table
+      <Table cardsOnPhone
         loading={list.loading}
         rows={rows}
         numbered={{ noun: ["cargo list", "cargo lists"], pagination: list.data?.pagination }}

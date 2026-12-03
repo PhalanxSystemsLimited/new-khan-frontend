@@ -164,7 +164,7 @@ function MoneyLines({ v }) {
 
 function LinesTable({ lines }) {
   return (
-    <Table
+    <Table cardsOnPhone
       rows={lines}
       rowKey={(l) => l.destination}
       empty="Nobody boards here."

@@ -731,7 +731,7 @@ function QuickSale({ trip, startCity, onClose, onSold }) {
           </div>
           <ErrorNote err={seats.err} onRetry={seats.reload} />
           {gone && <p role="alert" className="mx-auto mt-2 max-w-xs rounded-xl border-2 border-amber-500 bg-amber-50 p-2 text-sm text-amber-900">{gone}</p>}
-          <div className="mx-auto mt-3 w-fit rounded-2xl border border-neutral-200 bg-neutral-50 p-3">
+          <div data-ui="seatmap" className="mx-auto mt-3 w-fit rounded-2xl border border-neutral-200 bg-neutral-50 p-3">
             <p className="mb-2 text-center text-[10px] font-bold tracking-widest text-neutral-500">▲ FRONT</p>
             <div className="grid gap-1.5">
               {grid.rows.map((r) => (

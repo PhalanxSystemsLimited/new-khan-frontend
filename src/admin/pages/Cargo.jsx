@@ -425,7 +425,7 @@ export function Parcels({ me }) {
         <Btn onClick={list.reload}>Refresh</Btn>
       </Filters>
       <ErrorNote err={list.err} onRetry={list.reload} />
-      <Table
+      <Table cardsOnPhone
         loading={list.loading}
         rows={rows}
         numbered={{ noun: ["parcel", "parcels"], pagination: list.data?.pagination }}
@@ -525,7 +525,7 @@ export function CargoSettings() {
       {!s ? <SkeletonTable cols={["Rate", "", ""]} rows={4} /> : (
         <>
           <Section title="Rates" actions={<Btn kind="primary" small onClick={() => rateForm(null)}>+ Add rate</Btn>}>
-            <Table
+            <Table cardsOnPhone
               rows={s.rates}
               empty="No rates yet. Without a rate, staff type the charge for every parcel."
               cols={[

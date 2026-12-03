@@ -691,7 +691,7 @@ function BookingModal({ id, onClose, onChanged, isAdmin }) {
           </dl>
           <div>
             <h3 className="mb-2 font-bold">Passengers</h3>
-            <Table
+            <Table cardsOnPhone
               rows={d.tickets}
               cols={[
                 { key: "seatNumber", label: "Seat" },
@@ -705,7 +705,7 @@ function BookingModal({ id, onClose, onChanged, isAdmin }) {
           </div>
           <div>
             <h3 className="mb-2 font-bold">Payments</h3>
-            <Table
+            <Table cardsOnPhone
               rows={d.payments}
               empty="No payment yet."
               cols={[
@@ -729,7 +729,7 @@ function BookingModal({ id, onClose, onChanged, isAdmin }) {
           {d.refunds?.length > 0 && (
             <div>
               <h3 className="mb-2 font-bold">Refunds</h3>
-              <Table
+              <Table cardsOnPhone
                 rows={d.refunds}
                 cols={[
                   { key: "createdAt", label: "Created", render: (r) => fmtDT(r.createdAt) },

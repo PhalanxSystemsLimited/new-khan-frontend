@@ -882,27 +882,45 @@ html[lang="ur"] .pk-main .h1 { font: 700 clamp(30px, 4vw, 46px)/1.9 var(--font-u
 .bg-black .btn-gold, [class*="bg-[#0e1013]"] .btn-gold, [class*="bg-[#0b0d10]"] .btn-gold, [class*="bg-[#121417]"] .btn-gold { background: #fff !important; color: var(--pk-ink) !important; border-color: #fff !important; }
 :where(.bg-black, [class*="bg-[#0e1013]"], [class*="bg-[#0b0d10]"], [class*="bg-[#121417]"]) :is([class*="bg-white"], .card, .ink-card, .pk-card) .btn-gold { background: var(--pk-ink) !important; color: #fff !important; border-color: var(--pk-ink) !important; }
 
-/* --- Counter and Cargo screens on a phone (admin, max 639px) ----------------------------------------------------
-   Light surfaces and thin grey lines instead of black outlines; black only for the main action and the chosen city.
-   Scoped to .nk-m (set on those two screens) so the shared admin buttons, badges and fields look the same as before
-   everywhere else, and on wider screens here too. */
+/* --- Staff phone screens (admin, max 639px) -----------------------------------------------------------------------
+   The pages counter, cargo and conductor staff use on their phones (AdminApp PHONE_PAGES wraps them in .nk-m):
+   Counter, Trips & boarding, Bookings, Vouchers, Conductor, My trips, Cargo screen, Book a parcel, Parcels, Cargo
+   lists, Arrivals & collection, and the windows opened from them. Light surfaces and thin grey lines instead of
+   black outlines; black only for the main action and the chosen city. Everything here is inside this phone-width
+   rule and the .nk-m scope: admin pages, desktops and tablets look exactly as before. A seat map ([data-ui=seatmap],
+   sell window and conductor) keeps its own look: its seats' colours and lines carry meaning. */
 @media (max-width: 639.98px) {
-  /* The windows opened from these screens (sell ticket, seat map, add load, confirmations) keep their own look. */
-  .nk-m label:not(dialog *) { margin-bottom: 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: #6b7280; }
-  .nk-m :is(input, select):not(dialog *) { min-height: 44px; border-width: 1px !important; border-color: #d1d5db !important; border-radius: 12px !important; font-weight: 500; }
-  .nk-m :is(input, select):not(dialog *):focus { outline: 2px solid #111827; outline-offset: 0; }
-  .nk-m :is(button, a.btn):not([data-pill]):not(.underline):not(dialog *):not(summary *) { min-height: 44px; border-radius: 12px !important; font-weight: 600; }
-  .nk-m :is(button, a.btn):not([data-pill]):not(.underline):not(dialog *):not(.bg-black):not(.btn-gold):not(.bg-green-700):not(.border-red-700) { border: 1px solid #d1d5db !important; box-shadow: 0 1px 2px rgba(17, 24, 39, .05); }
-  .nk-m :is(button, a.btn):not([data-pill]):not(.underline):not(dialog *):active { filter: brightness(.96); }
-  .nk-m .btn-gold:not(dialog *) { border-width: 1px !important; }
-  .nk-m .border-red-700:not(dialog *) { border-width: 1px !important; }
-  /* Status labels: small, tinted, with a thin matching line. */
-  .nk-m [data-ui="card"] span.rounded-full { padding: 4px 10px; font-size: 11px; font-weight: 500; line-height: 14px; }
-  .nk-m [data-ui="card"] span.rounded-full.bg-neutral-100 { background: #f3f4f6; border-color: #e5e7eb; color: #374151; }
-  .nk-m [data-ui="card"] span.rounded-full.bg-amber-100 { background: #fffbeb; border-color: #fde68a; color: #92400e; }
-  .nk-m [data-ui="card"] span.rounded-full.bg-red-100 { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
-  .nk-m [data-ui="card"] span.rounded-full.bg-green-100 { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
-  .nk-m [data-ui="card"] span.rounded-full.bg-sky-100 { background: #f0f9ff; border-color: #bae6fd; color: #075985; }
+  /* Field labels (the Label component: small capitals), not the words next to a tick box. */
+  .nk-m label.uppercase { margin-bottom: 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: #6b7280; }
+  .nk-m :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([data-ui="seatmap"] *) { min-height: 44px; border-width: 1px !important; border-color: #d1d5db !important; border-radius: 12px !important; font-weight: 500; }
+  .nk-m :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):focus { outline: 2px solid #111827; outline-offset: 0; }
+  /* Buttons: 44 px, rounded, thin grey line; the main action keeps its colour. Not the city pills, the underlined
+     text links, the folded-section headings or the seats. */
+  .nk-m :is(button, a.btn):not([data-pill]):not(.underline):not(summary *):not([data-ui="seatmap"] *):not([aria-label="Close"]) { min-height: 44px; border-radius: 12px !important; font-weight: 600; }
+  .nk-m :is(button, a.btn):not([data-pill]):not(.underline):not(summary *):not([data-ui="seatmap"] *):not(.bg-black):not(.btn-gold):not(.bg-green-700):not(.border-red-700):not([aria-label="Close"]) { border: 1px solid #d1d5db !important; box-shadow: 0 1px 2px rgba(17, 24, 39, .05); }
+  .nk-m :is(button, a.btn):not([data-pill]):not(.underline):not([data-ui="seatmap"] *):active { filter: brightness(.96); }
+  .nk-m .btn-gold { border-width: 1px !important; }
+  .nk-m .border-red-700:not([data-ui="seatmap"] *) { border-width: 1px !important; }
+  /* Cards, sections, notices and list cards: thin line instead of 2px; black and grey lines become light grey. */
+  .nk-m :is(div, section, details, li, article, p, form).border-2:not([data-ui="seatmap"]):not([data-ui="seatmap"] *) { border-width: 1px; }
+  .nk-m :is(div, section, details, li, article, form):is(.border-black, .border-neutral-300, .border-neutral-200):not([data-ui="seatmap"]):not([data-ui="seatmap"] *) { border-color: #e5e7eb; }
+  .nk-m :is(div, section, details, li, article).rounded-2xl.bg-white:not([data-ui="seatmap"] *) { box-shadow: 0 1px 2px rgba(17, 24, 39, .05); }
+  /* Status labels (the Badge component): small, tinted, with a thin matching line. */
+  .nk-m span.rounded-full.border.whitespace-nowrap { padding: 4px 10px; font-size: 11px; font-weight: 500; line-height: 14px; }
+  .nk-m span.rounded-full.border.whitespace-nowrap.bg-neutral-100 { background: #f3f4f6; border-color: #e5e7eb; color: #374151; }
+  .nk-m span.rounded-full.border.whitespace-nowrap.bg-amber-100 { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  .nk-m span.rounded-full.border.whitespace-nowrap.bg-red-100 { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  .nk-m span.rounded-full.border.whitespace-nowrap.bg-green-100 { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+  .nk-m span.rounded-full.border.whitespace-nowrap.bg-sky-100 { background: #f0f9ff; border-color: #bae6fd; color: #075985; }
+  /* Page buttons (+ Add…, Book a parcel…): two equal columns under the title; a single button full width. */
+  .nk-m [data-ui="page-actions"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; }
+  .nk-m [data-ui="page-actions"] > :only-child, .nk-m [data-ui="page-actions"] > div { grid-column: 1 / -1; }
+  /* Filter rows: tighter; a dropdown or search box takes the full width (date boxes and buttons share a row). */
+  .nk-m [data-ui="filters"] { gap: 8px; }
+  .nk-m [data-ui="filters"] > div:has(> select, > input:not([type="date"]):not([type="checkbox"])) { flex: 1 1 100%; }
+  /* Windows: forms fill the phone screen; a yes / no question stays a small centred box. */
+  .nk-m dialog[data-phone="full"] { margin: 0; width: 100vw; max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; border-width: 0; }
+  .nk-m dialog[data-phone="small"] { border-width: 1px; border-color: #e5e7eb; }
   /* City pills: a row that scrolls edge to edge without a scrollbar. */
   .nk-m [data-ui="pills"] { scrollbar-width: none; }
   .nk-m [data-ui="pills"]::-webkit-scrollbar { display: none; }

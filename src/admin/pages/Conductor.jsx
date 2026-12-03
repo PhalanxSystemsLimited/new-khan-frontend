@@ -45,7 +45,7 @@ function SeatMap({ seats, onSeat }) {
     const aisle = a >= 0 ? a + 1 : 0;
     const rows = [...new Set(list.map((s) => s.rowNo))].sort((a, b) => a - b);
     return (
-      <div key={deck} className="mx-auto w-fit">
+      <div key={deck} data-ui="seatmap" className="mx-auto w-fit">
         {decks.length > 1 && <p className="mb-1 text-center text-xs font-bold">Deck {deck}</p>}
         <p className="mb-2 text-center text-xs font-bold tracking-widest text-neutral-500">▲ FRONT</p>
         <div className="grid gap-1.5">
