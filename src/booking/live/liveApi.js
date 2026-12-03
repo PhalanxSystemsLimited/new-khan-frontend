@@ -65,6 +65,8 @@ const PASS_THROUGH = [
   "FARES_WOULD_BE_DELETED", "TIMES_CHANGE_BOOKED", "IN_USE",
   // Stops added / removed on a booked route (asked first); a new last stop while a bus of the route is on the road.
   "STOPS_CHANGE_BOOKED", "BUS_ON_ROAD",
+  // Employee lists: moving a designation to another department that employees have (asked first).
+  "DESIGNATION_MOVE",
 ];
 
 function toApiError(status, body) {

@@ -132,7 +132,8 @@ export const adminApi = {
   employee: (id) => get(`/admin/employees/${id}`).then((r) => r.data),
   nextEmployeeCode: () => get("/admin/employees/next-code").then((r) => r.data.code),
   employeeLists: () => get("/admin/employees/lists").then((r) => r.data),
-  addEmployeeListItem: (list, name) => send("POST", `/admin/employees/lists/${list}`, { name }).then((r) => r.data),
+  // A designation is added to a department (departmentId); the other lists take a name only.
+  addEmployeeListItem: (list, name, departmentId) => send("POST", `/admin/employees/lists/${list}`, departmentId ? { name, departmentId: Number(departmentId) } : { name }).then((r) => r.data),
   updateEmployeeListItem: (list, id, b) => send("PATCH", `/admin/employees/lists/${list}/${id}`, b).then((r) => r.data),
   createEmployee: (b) => send("POST", "/admin/employees", b).then((r) => r.data),
   updateEmployee: (id, b) => send("PATCH", `/admin/employees/${id}`, b).then((r) => r.data),

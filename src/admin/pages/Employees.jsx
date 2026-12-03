@@ -5,10 +5,10 @@
  *   EmployeePrint   /admin/employee-print/:id   the printed registration form (A4)
  * The employee ID shown on a new form is only a preview: the database assigns it when the employee is saved.
  */
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { adminApi } from "../api";
-import { act, Badge, Btn, DeleteBtn, ErrorNote, Filters, fmtD, FormError, formError, inFormSave, Input, Label, lastActError, Modal, Page, pkDate, Section, Select, StatusBadge, Table, useDelete, useForm, useLoad, usePageTitle } from "../ui";
+import { act, Badge, Btn, DeleteBtn, ErrorNote, Filters, fmtD, FormError, formError, inFormSave, Input, Label, lastActError, Modal, Page, pkDate, Section, Select, StatusBadge, Table, useConfirm, useDelete, useForm, useLoad, usePageTitle } from "../ui";
 import { CnicInput, cnicMessage, PhoneInput, phoneMessage } from "../../components/PatternFields";
 
 /** The server's rule for licence numbers: letters, digits, / and - (2 to 40). */
@@ -36,13 +36,15 @@ function ExpiryBadge({ date, expired, soon, what }) {
 /* ------------------------------------------------------------------ list */
 
 export function Employees({ me }) {
-  const [f, setF] = useState({ q: "", designationId: "", status: "active", expiring: false, page: 1 });
+  const [f, setF] = useState({ q: "", departmentId: "", designationId: "", status: "active", expiring: false, page: 1 });
   const [q, setQ] = useState("");
   const lists = useLoad(() => adminApi.employeeLists(), []);
   const list = useLoad(
-    () => adminApi.employees({ q: f.q || undefined, designationId: f.designationId || undefined, status: f.status, expiring: f.expiring ? "true" : undefined, page: f.page, limit: 25 }),
+    () => adminApi.employees({ q: f.q || undefined, departmentId: f.departmentId || undefined, designationId: f.designationId || undefined, status: f.status, expiring: f.expiring ? "true" : undefined, page: f.page, limit: 25 }),
     [f],
   );
+  const departments = lists.data?.departments ?? [];
+  const deptName = (id) => departments.find((d) => d.id === id)?.name ?? "";
   const [editing, setEditing] = useState(null); // null | { } new | employee
   const [linking, setLinking] = useState(null);
   const [del, delNode] = useDelete();
@@ -75,9 +77,21 @@ export function Employees({ me }) {
           <Btn type="submit">Search</Btn>
         </form>
         <div>
+          <Label htmlFor="em-dep">Department</Label>
+          <Select id="em-dep" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value, designationId: "", page: 1 })}
+            options={[{ value: "", label: "All" }, ...departments.map((d) => ({ value: d.id, label: d.name }))]} />
+        </div>
+        <div>
           <Label htmlFor="em-d">Designation</Label>
+          {/* One department: its designations. All departments: every designation, with its department (two
+              departments may both have a "Clerk"). */}
           <Select id="em-d" value={f.designationId} onChange={(e) => setF({ ...f, designationId: e.target.value, page: 1 })}
-            options={[{ value: "", label: "All" }, ...designations.map((d) => ({ value: d.id, label: d.name }))]} />
+            options={[
+              { value: "", label: "All" },
+              ...designations
+                .filter((d) => !f.departmentId || String(d.departmentId) === String(f.departmentId))
+                .map((d) => ({ value: d.id, label: f.departmentId ? d.name : `${d.name} · ${deptName(d.departmentId)}` })),
+            ]} />
         </div>
         <div>
           <Label htmlFor="em-s">Status</Label>
@@ -134,8 +148,20 @@ export function Employees({ me }) {
 
 /* ------------------------------------------------------------------ register / edit */
 
+/**
+ * The department of a new employee: the preset designation's (Drivers / Conductors / Hostesses / Cashiers "Add"),
+ * else the only active department when there is just one.
+ */
+const startDepartment = (lists, presetDesignationId) => {
+  const preset = lists.designations.find((d) => String(d.id) === String(presetDesignationId));
+  if (preset?.departmentId) return preset.departmentId;
+  const active = lists.departments.filter((d) => d.isActive);
+  return active.length === 1 ? active[0].id : "";
+};
+
 const blankForm = (e, lists, presetDesignationId = "") => ({
-  fullName: e?.fullName ?? "", departmentId: e?.departmentId ?? (lists.departments.filter((d) => d.isActive).length === 1 ? lists.departments.find((d) => d.isActive).id : ""), designationId: e?.designationId ?? presetDesignationId, joiningDate: e?.joiningDate ?? "",
+  fullName: e?.fullName ?? "",
+  departmentId: e?.departmentId ?? lists.designations.find((d) => d.id === e?.designationId)?.departmentId ?? startDepartment(lists, presetDesignationId), designationId: e?.designationId ?? presetDesignationId, joiningDate: e?.joiningDate ?? "",
   cnic: e?.cnic ?? "", cnicExpiry: e?.cnicExpiry ?? "", maritalStatus: e?.maritalStatus ?? "", currentAddress: e?.currentAddress ?? "",
   permanentAddress: e?.permanentAddress ?? "", city: e?.city ?? "", phone: e?.phone ?? "", bloodGroup: e?.bloodGroup ?? "",
   licenceNo: e?.licenceNo ?? "", licenceTypeId: e?.licenceTypeId ?? "", licenceExpiry: e?.licenceExpiry ?? "", licenceAuthority: e?.licenceAuthority ?? "",
@@ -159,6 +185,15 @@ export function EmployeeForm({ employee, lists, onClose, onSaved, presetDesignat
   const desig = lists.designations.find((d) => String(d.id) === String(v.designationId));
   const isDriver = desig?.crew === "driver";
   const opts = (rows, current) => rows.filter((r) => r.isActive || String(r.id) === String(current)).map((r) => ({ value: r.id, label: r.name }));
+  // The designation dropdown offers the chosen department's own designations (a Clerk of Accounts is not a Clerk of
+  // Operations). A new department clears a designation that is not one of its own.
+  const deptDesignations = v.departmentId ? lists.designations.filter((d) => String(d.departmentId) === String(v.departmentId)) : [];
+  const setDepartment = (id) =>
+    setV((p) => ({
+      ...p,
+      departmentId: id,
+      designationId: lists.designations.some((d) => String(d.id) === String(p.designationId) && String(d.departmentId) === String(id)) ? p.designationId : "",
+    }));
   const authorityOpts = lists.authorities.filter((a) => a.isActive || a.name === v.licenceAuthority).map((a) => ({ value: a.name, label: a.name }));
 
   const phoneRequired = isDriver || desig?.crew === "conductor";
@@ -280,8 +315,21 @@ export function EmployeeForm({ employee, lists, onClose, onSaved, presetDesignat
             {!employee && <p className="mt-1 text-xs text-mute">Assigned when the employee is saved. Closing the form does not use it up.</p>}
           </div>
           {field("fullName", "Employee name", { required: true, minLength: 2, maxLength: 120 })}
-          {select("departmentId", "Department", opts(lists.departments, v.departmentId))}
-          {select("designationId", "Designation", opts(lists.designations, v.designationId), { required: true })}
+          <div>
+            <Label htmlFor="ef-departmentId">Department *</Label>
+            <Select id="ef-departmentId" required value={v.departmentId} onChange={(e) => setDepartment(e.target.value)}
+              options={[{ value: "", label: "— choose —" }, ...opts(lists.departments, v.departmentId)]} />
+            {serverMsg("departmentId")}
+          </div>
+          <div>
+            <Label htmlFor="ef-designationId">Designation *</Label>
+            <Select id="ef-designationId" required disabled={!v.departmentId} value={v.designationId} onChange={(e) => set("designationId", e.target.value)}
+              options={[{ value: "", label: v.departmentId ? (deptDesignations.some((d) => d.isActive) ? "— choose —" : "No designations in this department yet") : "Choose a department first" }, ...opts(deptDesignations, v.designationId)]} />
+            {v.departmentId && !deptDesignations.some((d) => d.isActive) && (
+              <p className="mt-1 text-xs text-mute">Add this department's designations on Fleet &amp; people → Employee lists.</p>
+            )}
+            {serverMsg("designationId")}
+          </div>
           {field("joiningDate", "Joining date", { type: "date" })}
         </fieldset>
 
@@ -436,12 +484,95 @@ export function LoginModal({ employee, me, onClose, onSaved }) {
 
 /* ------------------------------------------------------------------ lists */
 
+// Designations are shown per department (below); these are the plain lists.
 const LISTS = [
   ["departments", "departments", "Departments"],
-  ["designations", "designations", "Designations"],
   ["licence-types", "licenceTypes", "Licence types"],
   ["licence-authorities", "authorities", "Issuing authorities"],
 ];
+
+/**
+ * Designations grouped under their department: each department adds its own (a Clerk may be in two departments,
+ * never twice in one). Move takes a designation to another department; when employees have it, it says how many
+ * first, and they move with it.
+ */
+function DesignationsByDepartment({ lists, openForm, reload }) {
+  const [ask, confirmNode] = useConfirm();
+  const departments = lists.departments ?? [];
+  const move = (x) =>
+    openForm({
+      title: `Move ${x.name} to another department`,
+      fields: [{ name: "departmentId", label: "Department", type: "select", numeric: true, required: true, options: departments.filter((d) => d.isActive && d.id !== x.departmentId).map((d) => ({ value: d.id, label: d.name })) }],
+      initial: { departmentId: "" },
+      onSubmit: (b) =>
+        act(async () => {
+          try {
+            await adminApi.updateEmployeeListItem("designations", x.id, { departmentId: Number(b.departmentId) });
+          } catch (e) {
+            if (e?.code !== "DESIGNATION_MOVE") throw e;
+            if (!(await ask(`Move ${x.name} and its employees?`, e.message, { confirm: "Move them", danger: false }))) throw new Error("Not moved.");
+            await adminApi.updateEmployeeListItem("designations", x.id, { departmentId: Number(b.departmentId), confirmMove: true });
+          }
+        }, "Moved").then(reload),
+    });
+  return (
+    <Section title="Designations">
+      <p className="-mt-1 mb-3 text-sm text-mute">
+        Each department has its own designations: the registration form offers only the chosen department&apos;s. The same name can be in two departments (a Clerk in Operations and in Accounts).
+      </p>
+      {departments.map((dep) => {
+        const rows = (lists.designations ?? []).filter((g) => g.departmentId === dep.id);
+        return (
+          <div key={dep.id} className="mb-5 last:mb-0" data-department={dep.name}>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className={`font-bold ${dep.isActive ? "" : "text-neutral-500 line-through"}`}>
+                {dep.name} <span className="font-normal text-neutral-500">({rows.length})</span>
+              </h3>
+              <Btn small kind="primary" aria-label={`Add a designation to ${dep.name}`}
+                onClick={() => openForm({ title: `Add a designation to ${dep.name}`, fields: [{ name: "name", label: "Designation", type: "text", required: true }], onSubmit: (b) => act(() => adminApi.addEmployeeListItem("designations", b.name, dep.id), "Added").then(reload) })}>
+                + Add designation
+              </Btn>
+            </div>
+            <Table
+              rows={rows}
+              empty={`No designations in ${dep.name} yet.`}
+              cols={[
+                { key: "name", label: "Name", render: (x) => <b className={x.isActive ? "" : "text-neutral-500 line-through"}>{x.name}</b> },
+                { key: "crew", label: "Used for", render: (x) => (x.crew ? <Badge tone="blue">{x.crew} dropdown</Badge> : "–") },
+                { key: "login", label: "Login", render: (x) => (x.suggestedRole ? <span className="text-sm">{ROLE_LABEL[x.suggestedRole] ?? x.suggestedRole} <span className="text-neutral-500">(suggested)</span></span> : "–") },
+                { key: "s", label: "Status", render: (x) => (x.isActive ? <Badge tone="green">active</Badge> : <Badge tone="red">inactive</Badge>) },
+                {
+                  key: "a",
+                  label: "",
+                  render: (x) => (
+                    <div className="flex flex-wrap gap-1">
+                      <Btn small onClick={() => openForm({ title: `Rename ${x.name}`, fields: [{ name: "name", label: "Name", type: "text", required: true }], initial: x, onSubmit: (b) => act(() => adminApi.updateEmployeeListItem("designations", x.id, { name: b.name }), "Saved").then(reload) })}>Rename</Btn>
+                      {departments.filter((d) => d.isActive).length > 1 && <Btn small onClick={() => move(x)} aria-label={`Move ${x.name} to another department`}>Move</Btn>}
+                      <Btn small onClick={() => act(() => adminApi.updateEmployeeListItem("designations", x.id, { isActive: !x.isActive }), x.isActive ? "Deactivated" : "Activated").then(reload)}>{x.isActive ? "Deactivate" : "Activate"}</Btn>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </div>
+        );
+      })}
+      <div className="mt-3 rounded-xl bg-neutral-100 p-3 text-xs text-neutral-700">
+        <p className="font-bold text-neutral-800">What "Used for" means</p>
+        <ul className="mt-1 list-disc space-y-0.5 ps-5">
+          <li><b>driver dropdown</b>: listed under Fleet &amp; people → Drivers and chosen for trips (Bus &amp; crew).</li>
+          <li><b>conductor dropdown</b>: listed under Fleet &amp; people → Conductors and chosen for trips (Bus &amp; crew).</li>
+          <li><b>hostess dropdown</b>: listed under Fleet &amp; people → Hostesses and chosen for trips (Bus &amp; crew); shown on the Day plan.</li>
+          <li><b>cashier dropdown</b>: listed under Fleet &amp; people → Cashiers and chosen on round trip reports (who received the cash).</li>
+        </ul>
+        <p className="mt-1">
+          <b>Login</b> is the sign-in role offered when an employee with this designation is given an account (Employees → link a login). The admin can still choose another.
+        </p>
+      </div>
+      {confirmNode}
+    </Section>
+  );
+}
 
 export function EmployeeLists() {
   const lists = useLoad(() => adminApi.employeeLists(), []);
@@ -451,17 +582,15 @@ export function EmployeeLists() {
     <Page title="Employee lists" intro="The choices on the employee registration form. Deactivate instead of deleting, so existing employees keep their values.">
       <ErrorNote err={lists.err} onRetry={lists.reload} />
       {LISTS.map(([path, key, title]) => (
-        <Section key={path} title={title} actions={<Btn small kind="primary" onClick={() => openForm({ title: `Add to ${title.toLowerCase()}`, fields: [{ name: "name", label: "Name", type: "text", required: true }], onSubmit: (b) => act(() => adminApi.addEmployeeListItem(path, b.name), "Added").then(reload) })}>+ Add</Btn>}>
+        <Fragment key={path}>
+        <Section title={title} actions={<Btn small kind="primary" onClick={() => openForm({ title: `Add to ${title.toLowerCase()}`, fields: [{ name: "name", label: "Name", type: "text", required: true }], onSubmit: (b) => act(() => adminApi.addEmployeeListItem(path, b.name), "Added").then(reload) })}>+ Add</Btn>}>
           <Table
             loading={lists.loading}
             rows={lists.data?.[key]}
             cols={[
               { key: "name", label: "Name", render: (x) => <b className={x.isActive ? "" : "text-neutral-500 line-through"}>{x.name}</b> },
-              ...(key === "designations"
-                ? [
-                    { key: "crew", label: "Used for", render: (x) => (x.crew ? <Badge tone="blue">{x.crew} dropdown</Badge> : "–") },
-                    { key: "login", label: "Login", render: (x) => (x.suggestedRole ? <span className="text-sm">{ROLE_LABEL[x.suggestedRole] ?? x.suggestedRole} <span className="text-neutral-500">(suggested)</span></span> : "–") },
-                  ]
+              ...(key === "departments"
+                ? [{ key: "n", label: "Designations", render: (x) => (lists.data?.designations ?? []).filter((g) => g.departmentId === x.id).length }]
                 : []),
               { key: "s", label: "Status", render: (x) => (x.isActive ? <Badge tone="green">active</Badge> : <Badge tone="red">inactive</Badge>) },
               {
@@ -476,21 +605,10 @@ export function EmployeeLists() {
               },
             ]}
           />
-          {key === "designations" && (
-            <div className="mt-3 rounded-xl bg-neutral-100 p-3 text-xs text-neutral-700">
-              <p className="font-bold text-neutral-800">What "Used for" means</p>
-              <ul className="mt-1 list-disc space-y-0.5 ps-5">
-                <li><b>driver dropdown</b>: listed under Fleet &amp; people → Drivers and chosen for trips (Bus &amp; crew).</li>
-                <li><b>conductor dropdown</b>: listed under Fleet &amp; people → Conductors and chosen for trips (Bus &amp; crew).</li>
-                <li><b>hostess dropdown</b>: listed under Fleet &amp; people → Hostesses and chosen for trips (Bus &amp; crew); shown on the Day plan.</li>
-                <li><b>cashier dropdown</b>: listed under Fleet &amp; people → Cashiers and chosen on round trip reports (who received the cash).</li>
-              </ul>
-              <p className="mt-1">
-                <b>Login</b> is the sign-in role offered when an employee with this designation is given an account (Employees → link a login). The admin can still choose another.
-              </p>
-            </div>
-          )}
         </Section>
+        {/* Departments first, then each department's designations. */}
+        {key === "departments" && lists.data && <DesignationsByDepartment lists={lists.data} openForm={openForm} reload={reload} />}
+        </Fragment>
       ))}
       {form}
     </Page>
