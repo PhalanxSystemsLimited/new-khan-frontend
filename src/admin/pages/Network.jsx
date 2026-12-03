@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { adminApi } from "../api";
 import { toast } from "../../components/Toast";
 import RoutePicker, { describeRoute, emptyRouteChoice, useRouteBuilder } from "./RoutePicker";
-import { RouteEditor, RouteTimetable } from "./RouteEditor";
+import { RouteEditor, RouteTimetable, returnCode, returnName, reverseStops, routeWithStops } from "./RouteEditor";
 import {
   act, Badge, Btn, DeleteBtn, ErrorNote, Filters, fmtD, fmtDT, Input, Label, Modal, Page, pkDate, rs, Select, StatusBadge, Table, useConfirm, useDelete, useForm, useLoad,
 } from "../ui";
@@ -29,9 +29,32 @@ export function RoutesPage() {
     const [route, all] = await Promise.all([adminApi.route(r.id), adminApi.schedules()]);
     return { route, schedules: (all ?? []).filter((s) => s.routeId === r.id) };
   };
+  // A new route with this route's saved stops the other way, to check and save. Not when it already exists.
+  const makeReturn = async (r) => {
+    const back = routeWithStops(routes.data, [...(r.stopTerminalIds ?? [])].reverse());
+    if (back) {
+      toast("The return route already exists", { body: `${back.code} · ${back.name}${back.isActive ? "" : " (not active)"}.`, duration: 6000 });
+      return;
+    }
+    try {
+      const route = await adminApi.route(r.id);
+      setEditor({
+        isNew: true,
+        title: `New route · return of ${r.code}`,
+        initial: {
+          stops: reverseStops(route.stops),
+          code: returnCode(r.code),
+          name: returnName(r.name, r.originCity, r.destinationCity),
+          distance: r.distanceKm ? String(Number(r.distanceKm)) : "",
+        },
+      });
+    } catch (e) {
+      act(() => Promise.reject(e));
+    }
+  };
   const openStops = async (r) => {
     try {
-      setEditor({ ...(await loadRoute(r)), title: `Stops & times · ${r.name}` });
+      setEditor({ ...(await loadRoute(r)), title: `Stops & times · ${r.name}`, onMakeReturn: () => { setEditor(null); makeReturn(r); } });
     } catch (e) {
       act(() => Promise.reject(e));
     }
@@ -80,6 +103,7 @@ export function RoutesPage() {
               <div className="flex gap-1">
                 <Btn small onClick={() => openTimetable(r)} aria-label={`Timetable of route ${r.code}`}>Timetable</Btn>
                 <Btn small onClick={() => openStops(r)} aria-label={`Stops and times of route ${r.code}`}>Stops &amp; times</Btn>
+                <Btn small onClick={() => makeReturn(r)} aria-label={`Make the return route of ${r.code}`} title="A new route with these stops the other way">Make return</Btn>
                 <Btn small onClick={() => edit(r)}>Edit</Btn>
                 <DeleteBtn
                   aria-label={`Delete route ${r.code}`}
@@ -96,7 +120,7 @@ export function RoutesPage() {
           },
         ]}
       />
-      {editor && <RouteEditor {...editor} terminals={terminals} onClose={() => setEditor(null)} onSaved={routes.reload} />}
+      {editor && <RouteEditor key={editor.title} {...editor} terminals={terminals} routes={routes.data ?? []} onClose={() => setEditor(null)} onSaved={routes.reload} />}
       {timetable && <RouteTimetable {...timetable} onClose={() => setTimetable(null)} />}
       {form}
       {delNode}

@@ -105,6 +105,50 @@ export function workOut(rows) {
   return { out, problems, stops, total: out[last]?.arrive ?? null };
 }
 
+/* ------------------------------------------------------------------ the return route */
+
+/**
+ * The same stops the other way (the server's stop form, as workOut makes it or a saved route has it): the travel
+ * time between each pair and each stay are kept, km are counted from the new first stop, and Boards / Drops swap
+ * (a stop where people only got off now is one where they only get on).
+ * A stop the bus leaves at minute L (arriving at L - stay) is, the other way, left at total - (L - stay).
+ */
+export function reverseStops(stops) {
+  const end = stops[stops.length - 1];
+  const total = Number(end.minutesFromOrigin);
+  const totalKm = Number(end.kmFromOrigin) || 0;
+  return [...stops].reverse().map((s, i, a) => {
+    const stay = Number(s.stayMinutes) || 0;
+    return {
+      terminalId: Number(s.terminalId),
+      minutesFromOrigin: total - (Number(s.minutesFromOrigin) - stay),
+      stayMinutes: i === 0 || i === a.length - 1 ? 0 : stay,
+      kmFromOrigin: totalKm > 0 ? Math.max(0, totalKm - (Number(s.kmFromOrigin) || 0)) : 0,
+      isBoardingPoint: s.isDroppingPoint,
+      isDroppingPoint: s.isBoardingPoint,
+    };
+  });
+}
+
+/** "LAH-DIK" → "DIK-LAH", "NK-LHR-MWI-DIK" → "NK-DIK-MWI-LHR" (a leading NK stays first). */
+export function returnCode(code) {
+  const parts = String(code ?? "").trim().toUpperCase().split("-").filter(Boolean);
+  if (parts.length < 2) return "";
+  const head = parts[0] === "NK" && parts.length > 2 ? [parts.shift()] : [];
+  return [...head, ...parts.reverse()].join("-").slice(0, 20);
+}
+
+/** "Lahore to D-I-KHAN (via Mianwali, Esakhel)" → "D-I-KHAN to Lahore (via Esakhel, Mianwali)"; else "<to> to <from>". */
+export function returnName(name, fromCity, toCity) {
+  const m = String(name ?? "").trim().match(/^(.+?)\s+(to|→)\s+(.+?)(\s*\(via\s+(.+)\))?$/i);
+  if (m) return `${m[3]} ${m[2]} ${m[1]}${m[5] ? ` (via ${m[5].split(/\s*,\s*/).reverse().join(", ")})` : ""}`;
+  return fromCity && toCity ? `${toCity} to ${fromCity}` : "";
+}
+
+/** The saved route with exactly these stops in this order (routes: the admin list, with stopTerminalIds). */
+export const routeWithStops = (routes, ids) =>
+  ids.length >= 2 ? (routes ?? []).find((r) => (r.stopTerminalIds ?? []).map(String).join(",") === ids.map(String).join(",")) : undefined;
+
 const hm = (m) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 const abbr = (city = "") => {
   const words = city.trim().split(/\s+/).filter(Boolean);
@@ -116,18 +160,28 @@ const abbr = (city = "") => {
 /**
  * New route (isNew) or a saved route's stops and times (route). terminals: active terminals with cityName.
  * schedules: the route's schedules (their times are offered as "leaving at").
+ * routes: every saved route (with stopTerminalIds), to say when a new route or its return already exists.
+ * initial (new route): stops, name, code and distance to start from ("Make return route" of a saved route).
+ * onMakeReturn (saved route): shows "Make return route".
  */
-export function RouteEditor({ title, route, terminals, schedules = [], onClose, onSaved, isNew }) {
-  const [rows, setRows] = useState(() => (route?.stops?.length ? rowsFromStops(route.stops) : [blankRow(), blankRow()]));
-  const [code, setCode] = useState("");
-  const [codeTouched, setCodeTouched] = useState(false);
-  const [name, setName] = useState("");
-  const [nameTouched, setNameTouched] = useState(false);
-  const [distance, setDistance] = useState("");
+export function RouteEditor({ title, route, terminals, schedules = [], routes = [], initial, onMakeReturn, onClose, onSaved, isNew }) {
+  const startStops = initial?.stops ?? route?.stops;
+  const [rows, setRows] = useState(() => (startStops?.length ? rowsFromStops(startStops) : [blankRow(), blankRow()]));
+  const [code, setCode] = useState(initial?.code ?? "");
+  const [codeTouched, setCodeTouched] = useState(Boolean(initial?.code));
+  const [name, setName] = useState(initial?.name ?? "");
+  const [nameTouched, setNameTouched] = useState(Boolean(initial?.name));
+  const [distance, setDistance] = useState(initial?.distance ?? "");
   const times = schedules.map((s) => s.departureTime.slice(0, 5)).sort();
   const [start, setStart] = useState(times[0] ?? "06:00");
-  const [more, setMore] = useState(() => Boolean(route?.stops?.some((s) => Number(s.kmFromOrigin) || !s.isBoardingPoint || !s.isDroppingPoint)));
+  const [more, setMore] = useState(() => Boolean(startStops?.some((s) => Number(s.kmFromOrigin) || !s.isBoardingPoint || !s.isDroppingPoint)));
   const [sched, setSched] = useState(null); // "Also create schedules": { times, busClass, defaultBusId, days, from }
+  // "Also create the return route": its code and name follow the route's until typed over.
+  const [withReturn, setWithReturn] = useState(false);
+  const [retCode, setRetCode] = useState("");
+  const [retCodeTouched, setRetCodeTouched] = useState(false);
+  const [retName, setRetName] = useState("");
+  const [retNameTouched, setRetNameTouched] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ask, askNode] = useConfirm();
@@ -147,6 +201,17 @@ export function RouteEditor({ title, route, terminals, schedules = [], onClose, 
     if (!codeTouched) setCode(`${abbr(origin.cityName)}-${abbr(dest.cityName)}`.slice(0, 20));
     if (!nameTouched) setName(`${origin.cityName} to ${dest.cityName}`);
   }, [isNew, origin, dest, codeTouched, nameTouched]);
+  useEffect(() => {
+    if (!retCodeTouched) setRetCode(returnCode(code));
+    if (!retNameTouched) setRetName(returnName(name, origin?.cityName, dest?.cityName));
+  }, [code, name, origin, dest, retCodeTouched, retNameTouched]);
+
+  // A new route whose stops (or whose return's stops) are already a saved route.
+  const ids = rows.every((r) => r.terminalId) ? rows.map((r) => r.terminalId) : [];
+  const sameRoute = isNew ? routeWithStops(routes, ids) : undefined;
+  const sameReturn = isNew ? routeWithStops(routes, [...ids].reverse()) : undefined;
+  const wantReturn = isNew && withReturn && !sameReturn; // a return that already exists is not made again
+  const backStops = wantReturn && stops ? reverseStops(stops) : null;
   const update = setRows;
   const set = (i, k, v) => update((a) => a.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const move = (i, d) => update((a) => { const b = [...a]; [b[i], b[i + d]] = [b[i + d], b[i]]; return b; });
@@ -170,6 +235,9 @@ export function RouteEditor({ title, route, terminals, schedules = [], onClose, 
     ...(isNew && distance !== "" && !(Number(distance) > 0) ? ["Distance must be a number of km."] : []),
     ...problems,
     ...schedProblems,
+    ...(wantReturn && !/^[A-Za-z0-9-]{2,20}$/.test(retCode.trim()) ? ["Return route code: 2 to 20 letters, numbers or dashes, e.g. DIK-LAH."] : []),
+    ...(wantReturn && retCode.trim() && retCode.trim().toUpperCase() === code.trim().toUpperCase() ? ["The return route needs its own code."] : []),
+    ...(wantReturn && retName.trim().length < 3 ? ["Fill in the return route's name."] : []),
   ];
 
   async function save() {
@@ -195,14 +263,25 @@ export function RouteEditor({ title, route, terminals, schedules = [], onClose, 
                 },
               }
             : {}),
+          ...(backStops
+            ? {
+                returnRoute: {
+                  code: retCode.trim().toUpperCase(),
+                  name: retName.trim(),
+                  ...(distance !== "" ? { distanceKm: Number(distance) } : {}),
+                  stops: backStops,
+                },
+              }
+            : {}),
         });
       });
       setBusy(false);
       if (!ok) return;
       const n = made?.schedules?.length ?? 0;
-      toast("Route created", {
-        body: `${n ? `${n} schedule${n === 1 ? "" : "s"} created (${made.schedules.map((s) => s.departureTime.slice(0, 5)).join(", ")}). ` : ""}Set its fares on the Fares page before selling tickets.`,
-        duration: 8000,
+      const back = made?.returnRoute;
+      toast(back ? "Route and return route created" : "Route created", {
+        body: `${back ? `${made.data.code} and ${back.code} created. ` : ""}${n ? `${n} schedule${n === 1 ? "" : "s"} created (${made.schedules.map((s) => s.departureTime.slice(0, 5)).join(", ")}). ` : ""}Set ${back ? "their" : "its"} fares on the Fares page before selling tickets.`,
+        duration: back ? 10000 : 8000,
       });
       onSaved();
       onClose();
@@ -273,7 +352,14 @@ export function RouteEditor({ title, route, terminals, schedules = [], onClose, 
             <Input id="r-km" type="number" min={1} placeholder="km" value={distance} onChange={(e) => setDistance(e.target.value)} />
           </div>
         </div>
-      ) : (
+      ) : null}
+      {sameRoute && (
+        <p role="note" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          A route with these stops in this order already exists: <b>{sameRoute.code}</b> · {sameRoute.name}
+          {sameRoute.isActive ? "" : " (not active)"}. Saving makes a second one.
+        </p>
+      )}
+      {!isNew && (
         <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
           Changing travel times, stays, km or Boards / Drops keeps the fares, and works after tickets are sold (booked tickets show the new times).
           New stops can be added anywhere after the first stop, also after tickets are sold: sold tickets and fares stay, and the new stop
@@ -438,6 +524,57 @@ export function RouteEditor({ title, route, terminals, schedules = [], onClose, 
         </div>
       )}
 
+      {isNew && (
+        <div className="mt-4 rounded-xl border border-neutral-300 p-3" data-testid="return-box">
+          <label className="flex items-center gap-2 font-semibold">
+            <input id="r-return" type="checkbox" className="accent-black" checked={wantReturn} disabled={Boolean(sameReturn)}
+              onChange={(e) => setWithReturn(e.target.checked)} />
+            Also create the return route{origin && dest ? ` (${dest.cityName} to ${origin.cityName})` : ""}
+          </label>
+          {sameReturn ? (
+            <p className="mt-1 text-sm text-mute">
+              The return route already exists: <b>{sameReturn.code}</b> · {sameReturn.name}{sameReturn.isActive ? "" : " (not active)"}.
+            </p>
+          ) : wantReturn ? (
+            <div className="mt-3 grid gap-3">
+              <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+                <div>
+                  <Label htmlFor="r-ret-name">Return route name *</Label>
+                  <Input id="r-ret-name" value={retName} onChange={(e) => { setRetName(e.target.value); setRetNameTouched(true); }} />
+                </div>
+                <div>
+                  <Label htmlFor="r-ret-code">Return code *</Label>
+                  <Input id="r-ret-code" value={retCode} onChange={(e) => { setRetCode(e.target.value.toUpperCase()); setRetCodeTouched(true); }} />
+                </div>
+              </div>
+              {backStops ? (
+                <p className="text-sm" data-testid="return-stops">
+                  {backStops.map((s, i) => {
+                    const t = byId.get(String(s.terminalId));
+                    const prev = backStops[i - 1];
+                    const travel = prev ? s.minutesFromOrigin - s.stayMinutes - prev.minutesFromOrigin : 0;
+                    return (
+                      <span key={s.terminalId}>
+                        {i > 0 && <span className="text-mute"> — {fmtDur(travel)} → </span>}
+                        <b>{t?.cityName ?? "?"}</b>
+                        {s.stayMinutes > 0 && <span className="text-mute"> (stay {fmtDur(s.stayMinutes)})</span>}
+                      </span>
+                    );
+                  })}
+                  <span className="text-mute"> · total {hm(backStops[backStops.length - 1].minutesFromOrigin)}</span>
+                </p>
+              ) : (
+                <p className="text-sm text-mute">Fill in the stops above and the return route is worked out from them.</p>
+              )}
+              <p className="text-xs text-mute">
+                The same stops the other way, with the same travel times, stays and km{more ? ", and Boards / Drops swapped" : ""}. Both routes are
+                saved together. Its fares are set on the Fares page{sched ? "; the schedules above are for this route only" : ""}.
+              </p>
+            </div>
+          ) : null}
+        </div>
+      )}
+
       {tried && allProblems.length > 0 && (
         <ul role="alert" className="mt-3 list-disc rounded-xl border-2 border-red-600 bg-red-50 p-3 pl-7 text-sm text-red-800">
           {allProblems.map((p) => <li key={p}>{p}</li>)}
@@ -446,6 +583,9 @@ export function RouteEditor({ title, route, terminals, schedules = [], onClose, 
       <div className="mt-4 flex flex-wrap gap-2">
         <Btn kind="primary" disabled={busy} onClick={save}>{busy ? "Saving…" : isNew ? "Create route" : "Save stops & times"}</Btn>
         <Btn onClick={onClose}>Cancel</Btn>
+        {!isNew && onMakeReturn && (
+          <Btn className="sm:ml-auto" onClick={onMakeReturn} title="A new route with these saved stops the other way">Make return route</Btn>
+        )}
       </div>
       {askNode}
     </Modal>
