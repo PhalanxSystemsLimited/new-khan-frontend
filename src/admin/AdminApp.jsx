@@ -13,7 +13,8 @@ import { Toaster } from "../components/Toast";
 import { adminApi } from "./api";
 import { ADMIN_TITLE, Btn, usePageTitle } from "./ui";
 import { useRefreshing } from "../lib/loadCache";
-import { Bookings, Dashboard, Refunds, Trips } from "./pages/Operations";
+import { Bookings, Refunds, Trips } from "./pages/Operations";
+import { Dashboard } from "./pages/Dashboard";
 import { Fares, RoutesPage, Schedules } from "./pages/Network";
 import { Buses, Conductors, Drivers, Locations } from "./pages/Fleet";
 import { Promos, RefundRules } from "./pages/Commercial";
@@ -73,7 +74,7 @@ const MENU = [
     ["board", "Operations board", "manager", Board],
     ["counter", "Counter", "staff", CounterScreen],
     ["my-trips", "My trips", "mytrips", MyTrips],
-    ["", "Dashboard", "admin", Dashboard],
+    ["", "Dashboard", "manager", Dashboard],
     ["trips", "Trips & boarding", "staff", Trips],
     ["bookings", "Bookings", "staff", Bookings],
     ["trip-vouchers", "Vouchers", "staff", TripVouchers],

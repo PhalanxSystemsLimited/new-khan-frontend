@@ -24,67 +24,6 @@ export function Pager({ p, onPage }) {
   );
 }
 
-const Stat = ({ label, value, to }) => {
-  const body = (
-    <>
-      <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">{label}</p>
-      <p className="mt-1 text-2xl font-extrabold text-black">{value ?? <SkeletonBar className="mt-1 h-7 w-16" />}</p>
-    </>
-  );
-  return to ? (
-    <Link to={to} className="block rounded-2xl border-2 border-black bg-white p-4 no-underline hover:bg-neutral-50">{body}</Link>
-  ) : (
-    <div className="rounded-2xl border-2 border-black bg-white p-4">{body}</div>
-  );
-};
-
-/* ------------------------------------------------------------------ dashboard */
-
-export function Dashboard() {
-  const today = pkDate();
-  const sum = useLoad(() => adminApi.summary(today, today), [today]);
-  const trips = useLoad(() => adminApi.trips(today), [today]);
-  const refunds = useLoad(() => adminApi.refunds({ status: "requested", limit: 1 }), []);
-  const s = sum.data;
-  const t = trips.data ?? [];
-  return (
-    <Page title="Dashboard" intro={`Today, ${fmtD(Date.now())} (Pakistan time).`}>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Stat label="Bookings today" value={s?.confirmedBookings} to="/admin/bookings" />
-        <Stat label="Seats sold today" value={s?.seatsSold} />
-        <Stat label="Taken today" value={s ? rs(s.grossRevenue) : null} to="/admin/reports" />
-        <Stat label="Cancellations" value={s?.cancellations} />
-        <Stat label="Departures today" value={trips.data ? t.length : null} to="/admin/trips" />
-        <Stat label="Refunds to review" value={refunds.data?.pagination?.total} to="/admin/refunds" />
-      </div>
-      <ErrorNote err={sum.err || trips.err || refunds.err} />
-      <Section title="Today's departures" actions={<Link to="/admin/trips" className="btn btn-ghost !min-h-9 !px-3 !py-1 text-sm">Open trips</Link>}>
-        <Table
-          loading={trips.loading}
-          rows={trips.data}
-          empty="No departures today. Generate trips from Schedules & trips."
-          cols={[
-            { key: "t", label: "Departs", render: (r) => fmtT(r.departureAt) },
-            { key: "routeName", label: "Route" },
-            { key: "registrationNo", label: "Bus", render: (r) => (r.busConfirmed === false ? <><Badge tone="amber">to confirm</Badge> <span className="text-xs text-mute">planned {r.registrationNo}</span></> : r.registrationNo) },
-            { key: "seatsTaken", label: "Seats taken" },
-            {
-            key: "status",
-            label: "Status",
-            render: (r) => (
-              <>
-                <StatusBadge s={r.status} />
-                {r.lastLeft && <div className="mt-1 text-xs text-mute">On route: left {r.lastLeft} {fmtT(r.lastLeftAt)}</div>}
-              </>
-            ),
-          },
-          ]}
-        />
-      </Section>
-    </Page>
-  );
-}
-
 /* ------------------------------------------------------------------ trips */
 
 const NEXT = {

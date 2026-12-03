@@ -925,3 +925,19 @@ html[lang="ur"] .pk-main .h1 { font: 700 clamp(30px, 4vw, 46px)/1.9 var(--font-u
   .nk-m [data-ui="pills"] { scrollbar-width: none; }
   .nk-m [data-ui="pills"]::-webkit-scrollbar { display: none; }
 }
+
+/* --- Dashboard motion -----------------------------------------------------------------------------------------------
+   Cards rise in one after another (--d: their delay), bars grow from their baseline. Nothing moves for anyone whose
+   device asks for reduced motion: they see the final picture at once (the numbers' count-up checks the same setting). */
+@keyframes nk-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes nk-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes nk-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.nk-rise { animation: nk-rise .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0ms); }
+.nk-bar-x { transform-origin: left center; animation: nk-grow-x .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0ms); }
+.nk-bar-y { transform-origin: center bottom; animation: nk-grow-y .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0ms); }
+.nk-lift { transition: transform .15s ease, box-shadow .15s ease; }
+.nk-lift:hover { transform: translateY(-2px); box-shadow: 0 6px 16px -8px rgba(17, 24, 39, .35); }
+@media (prefers-reduced-motion: reduce) {
+  .nk-rise, .nk-bar-x, .nk-bar-y { animation: none; }
+  .nk-lift, .nk-lift:hover { transition: none; transform: none; }
+}

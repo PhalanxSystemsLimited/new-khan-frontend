@@ -170,6 +170,8 @@ export const adminApi = {
   staffAccounts: () => get("/users/staff").then((r) => r.data),
   setActive: (id, isActive) => send("PATCH", `/users/${id}/status`, { isActive }).then((r) => r.data),
   summary: (from, to) => get(`/admin/reports/summary${qs({ from, to })}`).then((r) => r.data),
+  // The dashboard's figures per terminal for a day; with terminalId also its detail (hourly, destinations, genders, buses).
+  terminalsReport: (date, terminalId) => get(`/admin/reports/terminals${qs({ date, terminalId: terminalId || undefined })}`).then((r) => r.data),
   cashReport: (from, to) => get(`/admin/reports/cash${qs({ from, to })}`).then((r) => r.data),
   dailyRevenue: (from, to) => get(`/admin/reports/daily-revenue${qs({ from, to })}`).then((r) => r.data),
   auditLogs: (q) => get(`/admin/audit-logs${qs(q)}`),
