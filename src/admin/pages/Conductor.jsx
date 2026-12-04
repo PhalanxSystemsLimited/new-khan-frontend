@@ -4,8 +4,13 @@
  *   2. See the bus live: every seat (taken or empty), passengers with their destination. Refreshes every 30 s.
  *   3. Tap an empty seat to book a road passenger (fare collected, or free). The seat is then taken for every
  *      later terminal, so it cannot be sold twice.
- *   4. Tap a passenger who did not travel to mark it with a note.
- *   5. Tap a passenger to add extra load paid on the bus (an LD slip on their booking; the cash stays with him).
+ *   4. Boarding check: when a terminal generates its voucher, its paid passengers are marked boarded (green dot).
+ *      The conductor walks the bus; a seat that is empty but should have someone is tapped and marked "did not
+ *      travel" (red dot): the seat is then free for the terminals ahead. Grey dot = boards at a later terminal.
+ *      A wrong mark can be undone while the seat has not been sold again.
+ *   5. Extra load paid on the bus, for road passengers only (an LD slip on their booking; the cash stays with him).
+ *      Right after a road passenger is booked their seat opens, so the load can be added in the same go.
+ *      Passengers from a terminal pay for extra load at the counter.
  * Only the trip's conductor (or its stand-in) can open it; managers and admins can open any trip.
  */
 import { CnicInput, PhoneInput, phoneMessage } from "../../components/PatternFields";
@@ -34,6 +39,27 @@ const remember = (no) => {
   }
 };
 
+/** The boarding dot in a seat's corner: green boarded, red did not travel (seat free), grey not boarded yet. */
+const DOT = {
+  boarded: { cls: "bg-green-600", label: "boarded" },
+  no_show: { cls: "bg-red-600", label: "did not travel, seat free" },
+  waiting: { cls: "bg-neutral-400", label: "not boarded yet" },
+};
+const dotOf = (s) => (s.passenger ? s.passenger.boarding : s.noShow ? "no_show" : null);
+
+function DotLegend() {
+  return (
+    <p className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      {Object.entries(DOT).map(([k, d]) => (
+        <span key={k} className="inline-flex items-center gap-1.5">
+          <span className={`h-2.5 w-2.5 rounded-full ${d.cls}`} aria-hidden />
+          {d.label}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /** Seat grid in bus order, with an aisle gap in the middle. */
 function SeatMap({ seats, onSeat }) {
   const decks = [...new Set(seats.map((s) => s.deck))];
@@ -58,6 +84,7 @@ function SeatMap({ seats, onSeat }) {
                 if (s.kind === "driver")
                   return [gap, <span key={c} role="img" aria-label="Driver" title="Driver" className="flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-neutral-400 text-neutral-500"><SteeringIcon className="h-7 w-7" /></span>];
                 const p = s.passenger;
+                const dot = DOT[dotOf(s)];
                 const cls = !s.bookable
                   ? "border-neutral-300 bg-neutral-200 text-neutral-400"
                   : p
@@ -70,9 +97,10 @@ function SeatMap({ seats, onSeat }) {
                     type="button"
                     disabled={!s.bookable}
                     onClick={() => onSeat(s)}
-                    className={`flex h-14 w-14 flex-col items-center justify-center rounded-xl border-2 text-[11px] font-bold leading-tight ${cls}`}
-                    aria-label={p ? `Seat ${s.seatNumber}: ${p.name} to ${p.to}` : `Seat ${s.seatNumber}: empty${s.noShow ? " (passenger did not travel)" : ""}`}
+                    className={`relative flex h-14 w-14 flex-col items-center justify-center rounded-xl border-2 text-[11px] font-bold leading-tight ${cls}`}
+                    aria-label={p ? `Seat ${s.seatNumber}: ${p.name} to ${p.to}, ${dot.label}` : `Seat ${s.seatNumber}: empty${s.noShow ? " (passenger did not travel)" : ""}`}
                   >
+                    {dot && <span data-dot={dotOf(s)} className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full ring-2 ring-white ${dot.cls}`} aria-hidden />}
                     <span>{s.seatNumber}</span>
                     {p ? <span className="w-full truncate px-0.5 font-semibold">{p.to}</span> : <span className="font-normal">{s.noShow ? "no-show" : "empty"}</span>}
                   </button>,
@@ -93,6 +121,7 @@ export function ConductorScreen() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [seat, setSeat] = useState(null); // seat being booked or looked at
+  const [justBooked, setJustBooked] = useState(false); // seat opened straight after booking a road passenger
 
   const load = useCallback(async (n) => {
     setBusy(true);
@@ -102,11 +131,25 @@ export function ConductorScreen() {
       setErr("");
       setOpenNo(n);
       remember(n);
+      setBusy(false);
+      return d;
     } catch (e) {
       setErr(e.message);
     }
     setBusy(false);
+    return null;
   }, []);
+
+  /** After a road passenger is booked: reload, then open their seat (extra load can be added there). */
+  async function openBooked(seatId) {
+    setSeat(null);
+    const d = await load(openNo);
+    const s = d?.seats.find((x) => x.seatId === seatId);
+    if (s?.passenger) {
+      setJustBooked(true);
+      setSeat(s);
+    }
+  }
 
   // Live: refresh every 30 seconds while a trip is open and the screen is showing; at once when shown again.
   useEffect(() => {
@@ -132,6 +175,7 @@ export function ConductorScreen() {
   const taken = data?.seats.filter((s) => s.passenger).length ?? 0;
   const bookable = data?.seats.filter((s) => s.bookable).length ?? 0;
   const free = data?.passengers.filter((p) => p.isFree && p.status !== "no_show").length ?? 0;
+  const count = (k) => data?.passengers.filter((p) => p.boarding === k).length ?? 0;
   const byDest = data
     ? Object.entries(
         data.passengers
@@ -177,9 +221,13 @@ export function ConductorScreen() {
           </Section>
 
           <Section title="Seats">
-            <p className="mb-3 text-sm text-mute">
-              {data.roadBooking ? "Tap an empty seat to add a road passenger, or a taken seat to see who is on it." : "Road passengers can be added once the first terminal has generated its voucher."}
+            <p className="mb-2 text-sm text-mute">
+              {data.roadBooking ? "Walk the bus: if a seat with a green dot is empty, tap it and mark the passenger as did not travel. Tap an empty seat to add a road passenger." : "Road passengers can be added once the first terminal has generated its voucher."}
             </p>
+            <p className="mb-1 text-sm" data-testid="boarding-count">
+              <b>{count("boarded")}</b> boarded · <b>{count("no_show")}</b> did not travel · <b>{count("waiting")}</b> not boarded yet
+            </p>
+            <DotLegend />
             <SeatMap seats={data.seats} onSeat={setSeat} />
           </Section>
 
@@ -215,13 +263,22 @@ export function ConductorScreen() {
       )}
 
       {seat && data && (
-        <SeatDialog seat={seat} data={data} onClose={() => setSeat(null)} onDone={() => { setSeat(null); load(openNo); }} onRefresh={() => load(openNo)} />
+        <SeatDialog
+          key={`${seat.seatId}-${seat.passenger?.ticketId ?? "empty"}`}
+          seat={seat}
+          data={data}
+          justBooked={justBooked}
+          onClose={() => { setSeat(null); setJustBooked(false); }}
+          onDone={() => { setSeat(null); setJustBooked(false); load(openNo); }}
+          onBooked={openBooked}
+          onRefresh={() => load(openNo)}
+        />
       )}
     </Page>
   );
 }
 
-function SeatDialog({ seat, data, onClose, onDone, onRefresh }) {
+function SeatDialog({ seat, data, justBooked, onClose, onDone, onBooked, onRefresh }) {
   const p = seat.passenger;
   const [slips, setSlips] = useState(p?.loadSlips ?? []); // this booking's extra load slips
   const [savedSlip, setSavedSlip] = useState(null);
@@ -254,12 +311,18 @@ function SeatDialog({ seat, data, onClose, onDone, onRefresh }) {
     };
     const ok = await act(() => adminApi.conductorAddPassenger(data.trip.id, body), `Seat ${seat.seatNumber} booked`, f.free ? "Travelling free." : `Fare Rs ${money(body.fare)} collected.`);
     setBusy(false);
-    if (ok) onDone();
+    if (ok) onBooked(seat.seatId);
   }
   async function noShow(e) {
     e.preventDefault();
     setBusy(true);
-    const ok = await act(() => adminApi.conductorNoShow(p.ticketId, note.trim()), "Marked as not travelled", `Seat ${seat.seatNumber} is now empty.`);
+    const ok = await act(() => adminApi.conductorNoShow(p.ticketId, note.trim()), "Marked as not travelled", `Seat ${seat.seatNumber} is now free for the terminals ahead.`);
+    setBusy(false);
+    if (ok) onDone();
+  }
+  async function undoNoShow() {
+    setBusy(true);
+    const ok = await act(() => adminApi.conductorTravelled(seat.noShow.ticketId), "Marked as on the bus", `${seat.noShow.name} is back on seat ${seat.seatNumber}.`);
     setBusy(false);
     if (ok) onDone();
   }
@@ -267,15 +330,28 @@ function SeatDialog({ seat, data, onClose, onDone, onRefresh }) {
   if (p)
     return (
       <Modal title={`Seat ${seat.seatNumber}`} onClose={onClose}>
+        {justBooked && (
+          <p className="mb-3 rounded-xl border-2 border-green-600 bg-green-50 p-2 text-sm text-green-900" role="status" data-testid="just-booked">
+            Seat {seat.seatNumber} booked.{p.canAddLoad ? " If the passenger has extra luggage, add it below; otherwise close." : ""}
+          </p>
+        )}
         <p className="text-lg font-bold">{p.name}</p>
         <p className="text-sm">
           {p.from} → {p.to} · {p.isFree ? "free" : `Rs ${money(p.fare)}`}{p.phone ? ` · ${p.phone}` : ""}{p.onRoad ? " · road passenger" : ""} · booking {p.pnr}
         </p>
-        {p.paid && (
+        <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
+          <span className={`h-2.5 w-2.5 rounded-full ${DOT[p.boarding].cls}`} aria-hidden />
+          {p.boarding === "boarded" ? "Boarded" : p.boardsLater ? `Boards at ${p.from}` : "Not boarded yet"}
+        </p>
+        {seat.noShow && <p className="mt-2 rounded-xl bg-neutral-100 p-2 text-sm">Booked earlier by {seat.noShow.name}, who did not travel.</p>}
+        {p.paid && !p.canMarkNoShow && p.boardsLater && (
+          <p className="mt-3 text-sm text-mute">You can mark this passenger as did not travel once the bus has left {p.from} (its voucher is generated).</p>
+        )}
+        {p.canMarkNoShow && (
           <form onSubmit={noShow} className="mt-4 grid gap-2 rounded-xl border border-neutral-300 p-3">
             <Label htmlFor="ns-note">Passenger did not travel? Note</Label>
             <Input id="ns-note" required minLength={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-            <p className="text-xs text-mute">The seat becomes free for a road passenger. The fare is not refunded and stays in the accounts.</p>
+            <p className="text-xs text-mute">Seat {seat.seatNumber} will be opened for sale at the terminals ahead and for road passengers. The fare is not refunded and stays in the accounts.</p>
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" className="h-5 w-5 accent-black" checked={sure} onChange={(e) => setSure(e.target.checked)} />
               Yes, {p.name} did not travel
@@ -312,11 +388,19 @@ function SeatDialog({ seat, data, onClose, onDone, onRefresh }) {
 
   return (
     <Modal title={`Seat ${seat.seatNumber}: road passenger`} onClose={onClose}>
+      {seat.noShow?.canUndo && (
+        <div className="mb-4 grid gap-2 rounded-xl border-2 border-red-600 p-3" data-testid="undo-no-show">
+          <p className="text-sm">
+            <b>{seat.noShow.name}</b> ({seat.noShow.from} → {seat.noShow.to}) was marked as did not travel{seat.noShow.noShowNote ? `: ${seat.noShow.noShowNote}` : ""}.
+          </p>
+          <Btn onClick={undoNoShow} disabled={busy}>Passenger is on the bus (undo)</Btn>
+        </div>
+      )}
       {!road ? (
         <p>Road passengers can be added once the first terminal has generated its voucher.</p>
       ) : (
         <form onSubmit={book} className="grid gap-3">
-          {seat.noShow && <p className="rounded-xl bg-neutral-100 p-2 text-sm">{seat.noShow.name} booked this seat but did not travel.</p>}
+          {seat.noShow && !seat.noShow.canUndo && <p className="rounded-xl bg-neutral-100 p-2 text-sm">{seat.noShow.name} booked this seat but did not travel.</p>}
           <p className="text-sm text-mute">Boarding after {road.fromCity}.</p>
           <div>
             <Label htmlFor="rp-name">Name *</Label>
