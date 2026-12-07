@@ -112,6 +112,10 @@ export const adminApi = {
   createBus: (b) => send("POST", "/fleet/buses", b).then((r) => r.data),
   updateBus: (id, b) => send("PATCH", `/fleet/buses/${id}`, b).then((r) => r.data),
   deleteBus: (id) => send("DELETE", `/fleet/buses/${id}`),
+  /** { canDelete, schedules, upcomingTrips, upcomingTotal, history }: what stops Delete (Buses page). */
+  busUsage: (id) => get(`/fleet/buses/${id}/usage`).then((r) => r.data),
+  /** Move a bus's upcoming trips (and schedules) to another bus: { moved, skipped, schedulesChanged, newBusNo }. */
+  replaceBus: (id, b) => send("POST", `/fleet/buses/${id}/replace`, b).then((r) => r.data),
   drivers: () => get("/fleet/drivers").then((r) => r.data),
   createDriver: (b) => send("POST", "/fleet/drivers", b).then((r) => r.data),
   updateDriver: (id, b) => send("PATCH", `/fleet/drivers/${id}`, b).then((r) => r.data),

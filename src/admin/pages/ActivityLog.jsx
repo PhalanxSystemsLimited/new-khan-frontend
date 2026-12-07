@@ -71,6 +71,7 @@ const ACTION_NAME = {
   "trip.create": "Added a trip",
   "trip.status": "Changed a trip's status",
   "trip.assignment": "Changed a trip's bus or crew",
+  "bus.replace": "Replaced a bus on its upcoming trips",
   "trip_voucher.generate": "Generated a trip voucher",
   "trip_voucher.replace": "Replaced a trip voucher",
   "user.role_change": "Changed a user's role",

@@ -1,7 +1,8 @@
 /** Fleet and places: buses, drivers, seat layouts (read-only), cities and terminals used by booking. */
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { adminApi } from "../api";
-import { act, Badge, Btn, DeleteBtn, ErrorNote, fmtD, Page, Section, StatusBadge, Table, useDelete, useForm, useLoad } from "../ui";
+import { act, Badge, Btn, DeleteBtn, ErrorNote, fmtD, fmtT, Modal, Page, Section, StatusBadge, Table, useDelete, useForm, useLoad } from "../ui";
 
 /** What every Delete window here says: a record that was used is kept, for its history. */
 const ONLY_UNUSED = 'Only possible while nothing uses it (no trips, bookings or reports). If it has been used you will be told what uses it: untick "Active" in Edit instead.';
@@ -27,11 +28,206 @@ const AMENITIES = ["ac", "wifi", "charging", "snacks", "lcd", "washroom", "blank
 
 /* ------------------------------------------------------------------ buses */
 
+const WEEKDAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const daysText = (d) => (d?.length === 7 ? "every day" : (d ?? []).map((n) => WEEKDAYS[n]).join(", "));
+
+/**
+ * "Replace this bus": its upcoming trips (and schedules) move to another bus with the same seat layout and class,
+ * in one go. Trips with a voucher, or a confirmed trip the new bus is already busy at, are skipped and listed.
+ */
+function ReplaceBus({ bus, u, buses, movable, result, setResult, onReplaced }) {
+  const [to, setTo] = useState("");
+  const [withSchedules, setWithSchedules] = useState(true);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const choices = (buses ?? []).filter((b) => b.id !== bus.id && b.isActive && b.layoutId === bus.layoutId && b.busClass === bus.busClass);
+  const target = choices.find((b) => String(b.id) === to);
+  const what = [u.upcomingTotal ? `${u.upcomingTotal} upcoming ${u.upcomingTotal === 1 ? "trip" : "trips"}` : "", withSchedules && u.schedules.length ? `${u.schedules.length} ${u.schedules.length === 1 ? "schedule" : "schedules"}` : ""].filter(Boolean).join(" and ");
+  const run = async () => {
+    setBusy(true);
+    let r = null;
+    await act(async () => {
+      r = await adminApi.replaceBus(bus.id, { newBusId: target.id, schedules: withSchedules });
+    }); // no toast: the box below says what moved and what did not
+    setBusy(false);
+    setAsking(false);
+    if (r) {
+      setResult(r);
+      setTo("");
+      onReplaced();
+    }
+  };
+  return (
+    <section className="rounded-xl border-2 border-black p-3" data-testid="replace-bus">
+      <h3 className="font-bold">Replace this bus</h3>
+      {result && (
+        <div className="mt-2 rounded-lg bg-neutral-100 p-2" data-testid="replace-result">
+          <p>
+            Moved {result.moved} {result.moved === 1 ? "trip" : "trips"}
+            {result.schedulesChanged ? ` and ${result.schedulesChanged} ${result.schedulesChanged === 1 ? "schedule" : "schedules"}` : ""} to bus <b>{result.newBusNo}</b>.
+          </p>
+          {result.skipped.length > 0 && (
+            <>
+              <p className="mt-1 font-semibold text-amber-900">Not moved ({result.skipped.length}):</p>
+              <ul className="list-disc pl-5 text-amber-900">
+                {result.skipped.map((s) => (
+                  <li key={s.id}>{fmtD(s.departureAt)} {fmtT(s.departureAt)} · {s.routeName}: {s.reason}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+      {!movable ? null : choices.length === 0 ? (
+        <p className="mt-1 text-mute">No other active bus has the same seat layout ({bus.layoutName}) and class ({bus.busClass}).</p>
+      ) : (
+        <>
+          <p className="mt-1 text-mute">
+            Moves the upcoming trips to another bus with the same seat layout and class. Passengers keep their seats; past trips keep this bus.
+          </p>
+          <div className="mt-2 flex flex-wrap items-end gap-2">
+            <label className="grid gap-1">
+              <span className="text-xs font-bold uppercase tracking-wide text-neutral-600">New bus</span>
+              <select value={to} onChange={(e) => { setTo(e.target.value); setAsking(false); }} className="rounded-xl border-2 border-black bg-white px-3 py-2 text-sm" aria-label="New bus">
+                <option value="">— choose —</option>
+                {choices.map((b) => <option key={b.id} value={b.id}>{b.registrationNo}</option>)}
+              </select>
+            </label>
+            {u.schedules.length > 0 && (
+              <label className="flex items-center gap-2 pb-2">
+                <input type="checkbox" checked={withSchedules} onChange={(e) => { setWithSchedules(e.target.checked); setAsking(false); }} />
+                Also change the schedules to the new bus
+              </label>
+            )}
+          </div>
+          {target && !asking && (
+            <Btn kind="primary" className="mt-2" onClick={() => setAsking(true)} disabled={!what}>Replace…</Btn>
+          )}
+          {target && asking && (
+            <div className="mt-2 rounded-lg border border-amber-400 bg-amber-50 p-2 text-amber-900" role="alert">
+              <p>Move {what} from <b>{bus.registrationNo}</b> to <b>{target.registrationNo}</b>?</p>
+              <div className="mt-2 flex gap-2">
+                <Btn kind="primary" onClick={run} disabled={busy}>{busy ? "Replacing…" : "Yes, replace"}</Btn>
+                <Btn onClick={() => setAsking(false)} disabled={busy}>Cancel</Btn>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Shown instead of "Not deleted" when a bus is in use: what uses it and how to free it. Schedules and upcoming trips
+ * can move to another bus (then Delete works). History (past trips, reports, vouchers) keeps the bus for good, so
+ * it is taken out of service instead.
+ */
+function BusUsage({ bus, u, buses, onClose, onOutOfService, onReplaced, onDelete }) {
+  const movable = u.schedules.length > 0 || u.upcomingTotal > 0;
+  const [replaced, setReplaced] = useState(null); // the last replace, kept on screen after the window refreshes
+  return (
+    <Modal title={`Where bus ${bus.registrationNo} is used`} onClose={onClose}>
+      <div className="grid gap-4 text-sm" data-testid="bus-usage">
+        {u.canDelete ? (
+          <div className="rounded-xl border border-green-600 bg-green-50 p-3 text-green-900">
+            <p><b>Nothing uses this bus any more.</b> It can be deleted now.</p>
+            <Btn kind="danger" className="mt-2" onClick={onDelete}>Delete bus {bus.registrationNo}</Btn>
+          </div>
+        ) : u.history ? (
+          <p role="alert" className="rounded-xl border border-amber-400 bg-amber-50 p-3 text-amber-900">
+            <b>This bus can't be deleted.</b> It has history: {u.history}. Tickets, vouchers and reports need it, so it
+            is kept. Take it out of service instead: it stays in the records but is no longer offered for trips.
+            {movable && " Move the schedules and upcoming trips below to another bus as well."}
+          </p>
+        ) : (
+          <p className="rounded-xl bg-neutral-100 p-3 text-neutral-800">
+            Move everything below to another bus, then <b>Delete</b> will work.
+          </p>
+        )}
+        {(movable || replaced) && <ReplaceBus bus={bus} u={u} buses={buses} movable={movable} result={replaced} setResult={setReplaced} onReplaced={onReplaced} />}
+        {u.schedules.length > 0 && (
+          <section>
+            <h3 className="font-bold">Schedules ({u.schedules.length})</h3>
+            <ul className="mt-1 list-disc pl-5">
+              {u.schedules.map((s) => (
+                <li key={s.id}>
+                  {s.routeName} · {s.departureTime} · {daysText(s.daysOfWeek)}
+                  {!s.isActive && " · inactive"}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-mute">
+              <Link to="/admin/schedules" className="font-semibold text-black underline">Open Schedules &amp; trips</Link> and choose another bus on each.
+            </p>
+          </section>
+        )}
+        {u.upcomingTotal > 0 && (
+          <section>
+            <h3 className="font-bold">Upcoming trips ({u.upcomingTotal})</h3>
+            <ul className="mt-1 list-disc pl-5">
+              {u.upcomingTrips.map((t) => (
+                <li key={t.id}>
+                  {fmtD(t.departureAt)} {fmtT(t.departureAt)} · {t.routeName} · {t.seatsSold} {t.seatsSold === 1 ? "seat" : "seats"} sold ·{" "}
+                  <Link to={`/admin/trips?date=${t.day}`} className="font-semibold underline">open that day</Link>
+                </li>
+              ))}
+            </ul>
+            {u.upcomingTotal > u.upcomingTrips.length && <p className="mt-1 text-mute">Showing the first {u.upcomingTrips.length}.</p>}
+            <p className="mt-1 text-mute">
+              In Trips &amp; boarding, use <b>Bus &amp; crew</b> on each trip to choose another bus. A trip with sold seats can only move to a bus with the same seat layout and class.
+            </p>
+          </section>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {u.history && bus.isActive && (
+            <Btn kind="primary" onClick={onOutOfService}>Take out of service</Btn>
+          )}
+          <Btn onClick={onClose}>Close</Btn>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function Buses() {
   const buses = useLoad(() => adminApi.buses(), []);
   const layouts = useLoad(() => adminApi.layouts(), []);
   const [openForm, form] = useForm();
   const [del, delNode] = useDelete();
+  const [usage, setUsage] = useState(null); // { bus, u }: the "Where this bus is used" window
+  // Delete: a bus in use opens the window above instead of "Not deleted". If the check itself fails, Delete runs as
+  // before (the server refuses a bus in use either way).
+  const tryDelete = async (r) => {
+    let u = null;
+    try {
+      u = await adminApi.busUsage(r.id);
+    } catch {
+      /* fall through to the normal Delete */
+    }
+    if (u && !u.canDelete) return setUsage({ bus: r, u });
+    del({ title: `Delete bus ${r.registrationNo}?`, body: ONLY_UNUSED, run: () => adminApi.deleteBus(r.id), done: buses.reload, okBody: `Bus ${r.registrationNo} deleted.` });
+  };
+  // After a replace: the window shows what is left (or that the bus can now be deleted), and the list is fresh.
+  const refreshUsage = async (bus) => {
+    buses.reload();
+    try {
+      setUsage({ bus, u: await adminApi.busUsage(bus.id) });
+    } catch {
+      setUsage(null);
+    }
+  };
+  const deleteFromWindow = (bus) => {
+    setUsage(null);
+    del({ title: `Delete bus ${bus.registrationNo}?`, body: ONLY_UNUSED, run: () => adminApi.deleteBus(bus.id), done: buses.reload, okBody: `Bus ${bus.registrationNo} deleted.` });
+  };
+  const outOfService = (bus) =>
+    act(() => adminApi.updateBus(bus.id, { isActive: false }), "Bus taken out of service", `${bus.registrationNo} is kept in the records.`).then((ok) => {
+      if (ok) {
+        setUsage(null);
+        buses.reload();
+      }
+    });
   // Only layouts in use are offered (the old test 40-seater is switched off); a bus keeps showing its own layout.
   const layoutOpts = (keepId) =>
     (layouts.data ?? [])
@@ -86,7 +282,7 @@ export function Buses() {
                 <Btn small onClick={() => openForm({ title: `Edit ${r.registrationNo}`, fields: fields(r.layoutId), initial: { ...r, ownership: r.ownership ?? "owned", make: r.make ?? "", model: r.model ?? "", manufactureYear: r.manufactureYear ?? "", amenities: r.amenities ?? [] }, onSubmit: save(r.id, r) })}>
                   Edit
                 </Btn>
-                <DeleteBtn aria-label={`Delete bus ${r.registrationNo}`} onClick={() => del({ title: `Delete bus ${r.registrationNo}?`, body: ONLY_UNUSED, run: () => adminApi.deleteBus(r.id), done: buses.reload, okBody: `Bus ${r.registrationNo} deleted.` })} />
+                <DeleteBtn aria-label={`Delete bus ${r.registrationNo}`} onClick={() => tryDelete(r)} />
               </div>
             ),
           },
@@ -107,6 +303,7 @@ export function Buses() {
       </Section>
       {form}
       {delNode}
+      {usage && <BusUsage bus={usage.bus} u={usage.u} buses={buses.data} onClose={() => setUsage(null)} onOutOfService={() => outOfService(usage.bus)} onReplaced={() => refreshUsage(usage.bus)} onDelete={() => deleteFromWindow(usage.bus)} />}
     </Page>
   );
 }
