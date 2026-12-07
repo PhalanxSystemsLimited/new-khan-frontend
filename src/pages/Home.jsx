@@ -8,6 +8,7 @@ import { RouteMap } from "../components/RouteMap";
 import { company, generalFaq, promises } from "../data/site";
 import { href, telLink, whatsappLink } from "../lib/links";
 import { useLang } from "../lib/useLang";
+import { responsive } from "../lib/images";
 
 /** Home page, Pakka design: paper hero beside the coach, promises, departure board and route map as dark "screens". */
 export default function Home() {
@@ -64,13 +65,13 @@ export default function Home() {
           <div className="pk-hero-media">
             <div className="pk-frame pk-video">
               <img
-                src="/images/hero-coach.webp"
+                {...responsive("/images/hero-coach.webp", "(max-width: 767px) 100vw, 50vw")}
                 alt={xt(lang, "A New Khan air-conditioned coach on the highway", "ہائی وے پر نیو خان کی اے سی کوچ")}
                 width={1920}
                 height={1072}
                 fetchpriority="high"
               />
-              <AutoVideo src="/images/hero-coach.mp4" className="absolute inset-0 h-full w-full object-cover object-[62%_50%]" />
+              <AutoVideo src="/images/hero-coach.mp4" phoneSrc="/images/hero-coach-960.mp4" className="absolute inset-0 h-full w-full object-cover object-[62%_50%]" />
             </div>
             {/* A ticket stub laid over the photo: the promise in one object */}
             <div className="pk-stub pk-card">

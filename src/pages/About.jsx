@@ -7,6 +7,7 @@ import { PLACEHOLDER, commitments, company, terminals } from "../data/site";
 import { u } from "../lib/i18n";
 import { arrow, href, telLink, whatsappLink } from "../lib/links";
 import { useLang } from "../lib/useLang";
+import { responsive } from "../lib/images";
 
 const icons = ["ticket", "shield", "refund", "headset"];
 const sty = (i) => ({ "--i": i });
@@ -70,7 +71,7 @@ export default function About() {
           </div>
           <figure className="reveal-x">
             <div className="overflow-hidden rounded-3xl border-2 border-[#1b1e21] shadow-[6px_6px_0_#1b1e21]">
-              <img src="/images/services/charter-2026.webp" alt={ur ? "مسافر نیو خان کی بس میں سوار ہو رہے ہیں" : "Passengers boarding a New Khan coach"} width={1600} height={1073} loading="lazy" decoding="async" className="h-auto w-full" />
+              <img {...responsive("/images/services/charter-2026.webp", "(max-width: 1023px) 100vw, 50vw")} alt={ur ? "مسافر نیو خان کی بس میں سوار ہو رہے ہیں" : "Passengers boarding a New Khan coach"} width={1600} height={1073} loading="lazy" decoding="async" className="h-auto w-full" />
             </div>
             <figcaption className="mt-3 text-xs text-mute">{ur ? "تصویر مثال کے طور پر ہے۔" : "Illustrative image."}</figcaption>
           </figure>
@@ -121,7 +122,7 @@ export default function About() {
         <div className="container-nk">
           <Link to={href(lang, "/fleet")} className="group relative block overflow-hidden rounded-3xl border-2 border-black">
             <div className="relative aspect-[4/3] sm:aspect-[21/8]">
-              <img src="/images/fleet/fleet-row.webp" alt={ur ? "نیو خان کی نئی اے سی کوچیں" : "New Khan's new AC coaches"} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover object-[55%_55%] transition-transform duration-700 group-hover:scale-[1.03]" />
+              <img {...responsive("/images/fleet/fleet-row.webp", "(max-width: 1023px) 100vw, 50vw")} alt={ur ? "نیو خان کی نئی اے سی کوچیں" : "New Khan's new AC coaches"} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover object-[55%_55%] transition-transform duration-700 group-hover:scale-[1.03]" />
               <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 sm:p-8">
                 <div>

@@ -24,6 +24,7 @@ import {
 } from "../lib/routes";
 import { useLang } from "../lib/useLang";
 import { NotFound, notFoundTitle } from "./NotFound";
+import { responsive } from "../lib/images";
 
 /** A town banner: the 4:3 photo on phones, the 21:9 one on larger screens (only one is downloaded). */
 function TownBanner({ id, children }) {
@@ -34,7 +35,7 @@ function TownBanner({ id, children }) {
       <div className="relative aspect-[4/3] sm:aspect-[21/9]">
         <picture>
           <source media="(min-width: 640px)" srcSet={cityImage(id, "wide")} />
-          <img src={card} alt="" fetchpriority="high" className="absolute inset-0 h-full w-full object-cover" />
+          <img {...responsive(card, "(max-width: 767px) 100vw, 60vw")} alt="" fetchpriority="high" className="absolute inset-0 h-full w-full object-cover" />
         </picture>
       </div>
       {children}

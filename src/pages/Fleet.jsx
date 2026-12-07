@@ -8,6 +8,7 @@ import { u } from "../lib/i18n";
 import { arrow, href } from "../lib/links";
 import { formatHours, pkr } from "../lib/routes";
 import { useLang } from "../lib/useLang";
+import { responsive } from "../lib/images";
 
 /** On board, in four lines (the same comforts the home page lists). */
 const comforts = [
@@ -120,7 +121,7 @@ export default function Fleet() {
           <div className="mt-8 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
             <figure className="overflow-hidden rounded-3xl border-2 border-[#1b1e21] shadow-[6px_6px_0_#1b1e21]">
               <div className="relative aspect-[16/10]">
-                <img src={ac.image} alt={ur ? "نیو خان کی نئی ہائیگر اے سی کوچ" : "New Khan's new Higer AC coach"} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover object-[50%_55%]" />
+                <img {...responsive(ac.image, "(max-width: 1023px) 100vw, 56vw")} alt={ur ? "نیو خان کی نئی ہائیگر اے سی کوچ" : "New Khan's new Higer AC coach"} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover object-[50%_55%]" />
                 <span className="ltr absolute end-3 top-3 rounded-full bg-[#0e1013]/85 px-3 py-1.5 text-sm font-bold text-white backdrop-blur">
                   {u("fromFare", lang)} {pkr(lowest)}
                   {PLACEHOLDER && "*"}
@@ -144,7 +145,7 @@ export default function Fleet() {
             {photos.map((p) => (
               <figure key={p.src} className="relative overflow-hidden rounded-3xl border-2 border-[#1b1e21]">
                 <div className="relative aspect-[16/9]">
-                  <img src={p.src} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                  <img {...responsive(p.src, "(max-width: 639px) 100vw, 50vw")} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
                   <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
                 </div>
                 <figcaption className="absolute inset-x-0 bottom-0 p-4 font-display text-lg font-bold text-white sm:text-xl">{p.cap[lang]}</figcaption>

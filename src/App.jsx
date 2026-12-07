@@ -1,17 +1,12 @@
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { BookingSearchWithQuery } from "./booking/BookingSearch";
-import { BookingByParam } from "./booking/BookingView";
-import { ManageClient } from "./booking/ManageClient";
-import { MyBookings } from "./booking/MyBookings";
-import { GatewayClient, PayClient } from "./booking/PayClients";
-import { ResultsClient } from "./booking/ResultsClient";
-import { SeatsClient } from "./booking/SeatsClient";
 import { BookShell } from "./booking/Shell";
 import { Footer, Header, LangDialog, StickyBar, TopBar, WhatsappFloat } from "./components/Chrome";
 import { dirOf, isLang, u } from "./lib/i18n";
 import { useLang } from "./lib/useLang";
 import { usePageMeta } from "./components/parts";
+import { loadPart, PartBoundary } from "./lib/lazyPage";
 import { Toaster } from "./components/Toast";
 import About from "./pages/About";
 import { Cargo, Charter } from "./pages/Enquiries";
@@ -21,20 +16,55 @@ import { NotFound } from "./pages/NotFound";
 import Policies, { Privacy, Terms } from "./pages/Policies";
 import { BusToPage, RoutePage } from "./pages/RoutePages";
 import Terminals from "./pages/Terminals";
-import AuthCallback from "./pages/AuthCallback";
-import Account from "./pages/Account";
 
 /** Admin panel: a separate bundle, downloaded only when /admin is opened. */
-const AdminApp = lazy(() => import("./admin/AdminApp"));
+const AdminApp = lazy(() => loadPart(() => import("./admin/AdminApp")));
 /** Round Trip Report opened by a voucher QR code (/r/<token>): its own bundle and print styles. */
-const ScanPage = lazy(() => import("./report/ScanPage"));
-const TicketCheck = lazy(() => import("./booking/TicketCheck"));
+const ScanPage = lazy(() => loadPart(() => import("./report/ScanPage")));
+const TicketCheck = lazy(() => loadPart(() => import("./booking/TicketCheck")));
+
+/** The booking steps after the search box and the account pages: one bundle (booking/steps.js), on demand. */
+const step = (name) => lazy(() => loadPart(() => import("./booking/steps")).then((m) => ({ default: m[name] })));
+const ResultsClient = step("ResultsClient");
+const SeatsClient = step("SeatsClient");
+const BookingByParam = step("BookingByParam");
+const PayClient = step("PayClient");
+const GatewayClient = step("GatewayClient");
+const ManageClient = step("ManageClient");
+const MyBookings = step("MyBookings");
+const Account = step("Account");
+const AuthCallback = step("AuthCallback");
+
+/** Downloads the booking steps quietly once the page has loaded and the browser is idle, so "Search" and the next
+ *  steps open at once. A failure here is ignored: the step is loaded again when opened. */
+function usePrefetchBookingSteps() {
+  useEffect(() => {
+    let idle;
+    const run = () => import("./booking/steps").catch(() => {});
+    const start = () => {
+      idle = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 4000 }) : window.setTimeout(run, 2000);
+    };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+    return () => {
+      window.removeEventListener("load", start);
+      if (window.cancelIdleCallback && idle) window.cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+    };
+  }, []);
+}
+
+/** Shown for the moment a booking step or account page is still downloading. */
+function StepLoading() {
+  return <div className="min-h-[50vh]" aria-busy="true" />;
+}
 
 /** Sets <html lang/dir>, scrolls to the top (or the #hash) on navigation, and draws the site chrome. */
 function Layout() {
   const { lang: param } = useParams();
   const { pathname, hash } = useLocation();
   const lang = useLang();
+  usePrefetchBookingSteps();
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -54,7 +84,11 @@ function Layout() {
       <TopBar lang={lang} />
       <Header lang={lang} />
       <main id="main" className="pk-main">
-        <Outlet />
+        <PartBoundary resetKey={pathname} lang={lang}>
+          <Suspense fallback={<StepLoading />}>
+            <Outlet />
+          </Suspense>
+        </PartBoundary>
       </main>
       <Footer lang={lang} />
       <StickyBar lang={lang} />
@@ -82,7 +116,11 @@ function Book({ title, Screen }) {
           <Screen lang={lang} />
         </div>
       ) : (
-        <Screen lang={lang} />
+        <PartBoundary lang={lang}>
+          <Suspense fallback={<StepLoading />}>
+            <Screen lang={lang} />
+          </Suspense>
+        </PartBoundary>
       )}
     </BookShell>
   );
@@ -106,26 +144,32 @@ export function AppRoutes() {
         <Route
           path="/admin/*"
           element={
-            <Suspense fallback={<p className="p-6 text-mute">Loading admin…</p>}>
-              <AdminApp />
-            </Suspense>
+            <PartBoundary>
+              <Suspense fallback={<p className="p-6 text-mute">Loading admin…</p>}>
+                <AdminApp />
+              </Suspense>
+            </PartBoundary>
           }
         />
         <Route
           path="/r/:token"
           element={
-            <Suspense fallback={<p className="p-6 text-mute">Opening the report…</p>}>
-              <ScanPage />
-            </Suspense>
+            <PartBoundary>
+              <Suspense fallback={<p className="p-6 text-mute">Opening the report…</p>}>
+                <ScanPage />
+              </Suspense>
+            </PartBoundary>
           }
         />
         {/* A ticket's QR code (see booking/TicketCheck.jsx). */}
         <Route
           path="/t/:token"
           element={
-            <Suspense fallback={<p className="p-6 text-mute">Checking the ticket…</p>}>
-              <TicketCheck />
-            </Suspense>
+            <PartBoundary>
+              <Suspense fallback={<p className="p-6 text-mute">Checking the ticket…</p>}>
+                <TicketCheck />
+              </Suspense>
+            </PartBoundary>
           }
         />
         <Route path="/:lang" element={<Layout />}>

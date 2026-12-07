@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { href } from "../lib/links";
 import { Echo, SectionHead, xt } from "./parts";
+import { responsive } from "../lib/images";
 
 /**
  * The header every inner page opens with (Terminals, Fleet & Routes, About, Policies), in the Pakka style:
@@ -40,7 +41,7 @@ export function PageHero({ lang, crumbs, eyebrow, title, lead, facts = [], image
         </div>
         {image && (
           <div className="pk-frame pk-pagehero-img">
-            <img src={image} alt="" style={{ objectPosition: imagePosition }} />
+            <img {...responsive(image, "(max-width: 767px) 100vw, 60vw")} alt="" style={{ objectPosition: imagePosition }} />
           </div>
         )}
       </div>

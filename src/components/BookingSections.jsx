@@ -4,6 +4,7 @@ import { href, whatsappLink } from "../lib/links";
 import { Icon } from "./icons";
 import { StageProgress } from "./motion";
 import { SectionHead, xt } from "./parts";
+import { responsive } from "../lib/images";
 
 /* Content as in the Pakka build. */
 const parcelSteps = [
@@ -95,7 +96,7 @@ export function FamilySection({ lang }) {
     <section className="pk-section">
       <div className="container-nk pk-two pk-family">
         <div className="pk-frame pk-family-photo">
-          <img src="/images/journey/family-2026.webp" alt={xt(lang, "A family boarding a New Khan coach", "ایک فیملی نیو خان کی کوچ میں سوار ہو رہی ہے")} loading="lazy" decoding="async" />
+          <img {...responsive("/images/journey/family-2026.webp", "(max-width: 767px) 100vw, 50vw")} alt={xt(lang, "A family boarding a New Khan coach", "ایک فیملی نیو خان کی کوچ میں سوار ہو رہی ہے")} loading="lazy" decoding="async" />
           <span className="pk-tag">{xt(lang, "Illustrative image", "علامتی تصویر")}</span>
         </div>
         <div className="pk-family-text">
@@ -137,7 +138,7 @@ export function JourneySection({ lang }) {
               <div key={h.year} className="pk-jstop" style={{ "--tilt": tilts[i] }}>
                 <span className="pk-jyear ltr">{today ? xt(lang, "Today", "آج") : h.year}</span>
                 <figure className="pk-pola">
-                  {h.image && <img src={h.image} alt="" loading="lazy" decoding="async" className={today ? "" : "pk-old"} />}
+                  {h.image && <img {...responsive(h.image, "(max-width: 767px) 100vw, 50vw")} alt="" loading="lazy" decoding="async" className={today ? "" : "pk-old"} />}
                   <figcaption className="pk-body">{h.text[lang]}</figcaption>
                 </figure>
               </div>

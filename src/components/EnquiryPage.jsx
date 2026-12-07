@@ -4,6 +4,7 @@ import { resolveFields } from "../lib/forms";
 import { whatsappLink } from "../lib/links";
 import { EnquiryForm } from "./EnquiryForm";
 import { Breadcrumbs } from "./parts";
+import { responsive } from "../lib/images";
 
 /** Shared layout for the Charter and Cargo pages: photo banner with the title, intro, form, and a contact card. */
 export function EnquiryPage({ lang, kind, navLabel, title, intro, aside, banner }) {
@@ -12,7 +13,7 @@ export function EnquiryPage({ lang, kind, navLabel, title, intro, aside, banner 
       <Breadcrumbs lang={lang} items={[{ name: navLabel }]} />
       {banner && (
         <div className="relative mb-6 aspect-[16/9] overflow-hidden rounded-3xl border-2 border-black sm:aspect-[21/7]">
-          <img src={banner.src} alt={banner.alt} className="absolute inset-0 h-full w-full object-cover" />
+          <img {...responsive(banner.src, "100vw")} alt={banner.alt} className="absolute inset-0 h-full w-full object-cover" />
           <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
           <h1 className="font-display absolute inset-x-0 bottom-0 p-5 text-3xl font-bold leading-tight text-white sm:p-8 sm:text-5xl">{title}</h1>
         </div>

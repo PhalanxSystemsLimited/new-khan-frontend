@@ -3,9 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 /**
  * Muted looping background video that only downloads and plays once visible.
  * It sits transparent over a still photo and fades in when playback starts, so there is never a blank frame.
- * Reduced-motion and Data Saver users keep the still photo.
+ * Reduced-motion and Data Saver users keep the still photo. phoneSrc: a lighter copy for the phone layout (under
+ * 768px wide), chosen when the video starts downloading.
  */
-export function AutoVideo({ src, className = "" }) {
+export function AutoVideo({ src, phoneSrc, className = "" }) {
   const ref = useRef(null);
   const [playing, setPlaying] = useState(false);
 
@@ -16,7 +17,7 @@ export function AutoVideo({ src, className = "" }) {
     const io = new IntersectionObserver(
       ([e]) => {
         if (e.isIntersecting) {
-          if (!v.src) v.src = src;
+          if (!v.src) v.src = phoneSrc && window.matchMedia("(max-width: 767px)").matches ? phoneSrc : src;
           v.play().catch(() => {});
         } else {
           v.pause();
@@ -26,7 +27,7 @@ export function AutoVideo({ src, className = "" }) {
     );
     io.observe(v);
     return () => io.disconnect();
-  }, [src]);
+  }, [src, phoneSrc]);
 
   return (
     <video
