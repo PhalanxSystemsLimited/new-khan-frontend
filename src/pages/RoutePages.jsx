@@ -4,7 +4,7 @@ import { Breadcrumbs, PlaceholderNote, usePageMeta } from "../components/parts";
 import { RouteBookBox } from "../components/RouteBookBox";
 import { RouteCard } from "../components/RouteCard";
 import { TerminalCard } from "../components/TerminalCard";
-import { PLACEHOLDER, busTypes } from "../data/site";
+import { PLACEHOLDER, busTypes, company } from "../data/site";
 import { u } from "../lib/i18n";
 import { arrow, href } from "../lib/links";
 import {
@@ -53,8 +53,8 @@ export function RoutePage() {
     route ? (lang === "ur" ? `${title} بس: کرایہ، اوقات اور بکنگ` : `${title} Bus: Fares, Timings & Booking`) : notFoundTitle(lang),
     route &&
       (lang === "ur"
-        ? `${title} اے سی بس، روزانہ ${route.departures.length} روانگیاں، تقریباً ${formatHours(route.city.hours, lang)}۔ کرایہ ${pkr(lowestFare(route))} سے۔`
-        : `${title} AC bus with ${route.departures.length} departures a day, about ${formatHours(route.city.hours, lang)}. Fares from ${pkr(lowestFare(route))}.`),
+        ? `${title} نیو خان کی اے سی بس: روزانہ ${route.departures.length} روانگیاں، تقریباً ${formatHours(route.city.hours, lang)}، کرایہ ${pkr(lowestFare(route))} سے۔ آن لائن سیٹ بک کریں یا ${company.helpline} پر کال کریں۔`
+        : `${title} AC bus by New Khan: ${route.departures.length === 1 ? "1 departure" : `${route.departures.length} departures`} a day, about ${formatHours(route.city.hours, lang)}, fares from ${pkr(lowestFare(route))}. See timings and book online, or call ${company.helpline}.`),
   );
   if (!route) return <NotFound />;
 
@@ -214,6 +214,16 @@ export function RoutePage() {
   );
 }
 
+/** "Lahore, Multan and DI Khan" (at most three towns, then "and more"), for a page description. */
+function listOf(names, lang) {
+  const all = [...new Set(names)];
+  const shown = all.slice(0, 3);
+  const and = lang === "ur" ? " اور " : " and ";
+  const sep = lang === "ur" ? "، " : ", ";
+  if (all.length > 3) return `${shown.join(sep)}${and}${lang === "ur" ? "دیگر شہروں" : "more"}`;
+  return shown.length > 1 ? `${shown.slice(0, -1).join(sep)}${and}${shown.at(-1)}` : shown[0] ?? "";
+}
+
 /** Every way to reach a town: /routes/to/multan. */
 export function BusToPage() {
   const lang = useLang();
@@ -226,8 +236,8 @@ export function BusToPage() {
     to ? (lang === "ur" ? `${name} کی بس: کرایہ، اوقات اور بکنگ` : `Bus to ${name}: Fares, Timings & Booking`) : notFoundTitle(lang),
     to &&
       (lang === "ur"
-        ? `${name} کے لیے نیو خان کی اے سی بس۔ کرایہ، اوقات اور بکنگ۔`
-        : `New Khan buses to ${name}. Choose where you are leaving from to see fares and timings, and book a seat.`),
+        ? `${listOf(routes.map((r) => r.from.name.ur), "ur")} سے ${name} کے لیے نیو خان کی اے سی بسیں۔ کرایے اور اوقات دیکھیں، آن لائن سیٹ بک کریں یا ${company.helpline} پر کال کریں۔`
+        : `New Khan AC buses to ${name} from ${listOf(routes.map((r) => r.from.name.en), "en")}. See fares, departure times and journey times, and book online or call ${company.helpline}.`),
   );
   if (!to) return <NotFound />;
 

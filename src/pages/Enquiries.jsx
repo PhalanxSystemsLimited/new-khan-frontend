@@ -1,6 +1,6 @@
 import { EnquiryPage } from "../components/EnquiryPage";
 import { usePageMeta } from "../components/parts";
-import { cargoOrCharterNote } from "../data/site";
+import { cargoOrCharterNote, company } from "../data/site";
 import { u } from "../lib/i18n";
 import { useLang } from "../lib/useLang";
 
@@ -10,7 +10,9 @@ export function Cargo() {
   const ur = lang === "ur";
   usePageMeta(
     ur ? "کارگو اور پارسل کی درخواست" : "Cargo and parcel enquiry",
-    ur ? "نیو خان کی بسوں پر لاہور اور دیگر شہروں کے درمیان پارسل اور کارگو بھیجیں۔" : "Send parcels and cargo on New Khan buses between Lahore and our other cities.",
+    ur
+      ? `نیو خان کی بسوں پر لاہور اور ہمارے روٹس کے دیگر شہروں کے درمیان پارسل اور کارگو بھیجیں۔ آن لائن درخواست بھیجیں یا ${company.helpline} پر کال کریں۔`
+      : `Send parcels and cargo on New Khan buses between Lahore and the other cities on our routes. Send an enquiry online or call ${company.helpline}.`,
   );
   return (
     <EnquiryPage
@@ -40,7 +42,9 @@ export function Charter() {
   const ur = lang === "ur";
   usePageMeta(
     ur ? "بس کرائے پر: چارٹر کی درخواست" : "Charter a bus: send an enquiry",
-    ur ? "شادی، سیر، ٹیم یا کمپنی کے سفر کے لیے نیو خان کی اے سی بس کرائے پر لیں۔" : "Charter a New Khan AC bus for weddings, tours, teams and company trips.",
+    ur
+      ? `شادی، خاندانی سیر، ٹور، ٹیم یا کمپنی کے سفر کے لیے نیو خان کی اے سی بس کرائے پر لیں۔ آن لائن درخواست بھیجیں یا ${company.helpline} پر کال کریں۔`
+      : `Charter a New Khan AC bus for weddings, family trips, tours, teams and company travel. Send an enquiry online or call ${company.helpline}.`,
   );
   return (
     <EnquiryPage

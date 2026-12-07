@@ -20,7 +20,9 @@ export default function Terminals() {
   const ur = lang === "ur";
   usePageMeta(
     ur ? "نیو خان ٹرمینلز: پتے، فون اور نقشے" : "New Khan terminals: addresses, phone and map",
-    ur ? "نیو خان کے ٹرمینلز کے پتے، فون نمبر اور نقشہ۔ ہیڈ آفس: 55 لارنس روڈ، لاہور۔" : "Addresses, phone numbers and maps for every New Khan terminal. Head office: 55 Lawrence Road, Lahore.",
+    ur
+      ? `ہر روٹ پر نیو خان کے بس ٹرمینلز کے پتے، فون نمبر اور نقشے۔ ہیڈ آفس و لاہور ٹرمینل: 55 لارنس روڈ، لاہور۔ ہیلپ لائن ${company.helpline}۔`
+      : `Addresses, phone numbers and maps for New Khan bus terminals on every route. Head office and Lahore terminal: 55 Lawrence Road, Lahore. Helpline ${company.helpline}.`,
   );
   const head = terminals[0];
   const others = terminals.slice(1);

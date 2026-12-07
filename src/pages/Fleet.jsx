@@ -91,7 +91,9 @@ export default function Fleet() {
   const ur = lang === "ur";
   usePageMeta(
     ur ? "بسیں اور روٹس: اے سی کوچیں، کرایے اور اوقات" : "Fleet and routes: AC coaches, fares and timings",
-    ur ? "نیو خان کی اے سی کوچیں، اور لاہور، ملتان اور ڈیرہ اسماعیل خان کے تمام روٹس۔" : "New Khan's AC coaches, and every route from Lahore, Multan and DI Khan.",
+    ur
+      ? "نیو خان کی اے سی کوچیں، اور لاہور، ملتان اور ڈیرہ اسماعیل خان سے تمام روٹس، کرایوں، روانگی کے اوقات اور سفر کے دورانیے کے ساتھ۔ اپنی سیٹ آن لائن بک کریں۔"
+      : "New Khan's air-conditioned coaches and every route from Lahore, Multan and DI Khan, with fares, departure times and journey times. Book your seat online.",
   );
   const ac = busTypes[0];
   const lowest = Math.min(...[...cities, ...multanLinks].map((c) => c.fares.ac).filter((n) => typeof n === "number"));

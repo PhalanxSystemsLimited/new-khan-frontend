@@ -21,7 +21,9 @@ export default function About() {
   const ur = lang === "ur";
   usePageMeta(
     ur ? "ہمارے بارے میں: 1956 سے آپ کے ہم سفر" : "About New Khan: carrying passengers since 1956",
-    ur ? "نیو خان 1956 میں قائم ہوا اور 1983 سے اے سی بسیں چلا رہا ہے۔ ہیڈ آفس لاہور۔" : "New Khan was founded in 1956 and has run air-conditioned buses since 1983. Head office in Lahore.",
+    ur
+      ? `نیو خان ${company.founded} میں قائم ہوا اور ${company.acSince} سے اے سی بسیں چلا رہا ہے، لاہور، سرگودھا، میانوالی، بھکر اور ڈیرہ اسماعیل خان کے درمیان مسافروں کی خدمت میں۔`
+      : `New Khan was founded in ${company.founded} and has run air-conditioned buses since ${company.acSince}, carrying passengers between Lahore, Sargodha, Mianwali, Bhakkar and DI Khan.`,
   );
   const year = new Date().getFullYear();
   const facts = [

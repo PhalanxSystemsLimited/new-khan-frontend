@@ -51,14 +51,17 @@ export const urlFor = (lang, path) => `${SITE}/${lang}${path ? `/${path}` : ""}`
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** sitemap.xml: every page in English and Urdu, each with its en / ur / x-default alternates. */
-export function sitemapXml(paths) {
+/**
+ * sitemap.xml: every page in English and Urdu, each with its en / ur / x-default alternates. lastmod is the build
+ * date: the site is rebuilt whenever content is saved in the admin panel or new code is deployed.
+ */
+export function sitemapXml(paths, lastmod = new Date().toISOString().slice(0, 10)) {
   const urls = paths.flatMap((p) =>
     LANGS.map((lang) => {
       const alts = [...LANGS.map((l) => [l, urlFor(l, p)]), ["x-default", urlFor("en", p)]]
         .map(([hl, href]) => `    <xhtml:link rel="alternate" hreflang="${hl}" href="${esc(href)}"/>`)
         .join("\n");
-      return `  <url>\n    <loc>${esc(urlFor(lang, p))}</loc>\n${alts}\n  </url>`;
+      return `  <url>\n    <loc>${esc(urlFor(lang, p))}</loc>\n    <lastmod>${lastmod}</lastmod>\n${alts}\n  </url>`;
     }),
   );
   return `<?xml version="1.0" encoding="UTF-8"?>

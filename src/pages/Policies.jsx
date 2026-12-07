@@ -92,7 +92,7 @@ export function Privacy() {
       lang={lang}
       id="privacy"
       metaTitle={ur ? "رازداری کی پالیسی" : "Privacy policy"}
-      metaDescription={ur ? "نیو خان آپ کی معلومات کیسے جمع، استعمال اور محفوظ کرتا ہے۔" : "How New Khan collects, uses and protects your personal information."}
+      metaDescription={ur ? "ٹکٹ بک کرنے، پارسل بھیجنے یا ہم سے رابطے کے دوران نیو خان آپ کی ذاتی معلومات کیسے جمع، استعمال اور محفوظ کرتا ہے، اور اس بارے میں ہم سے کیسے رابطہ کریں۔" : "How New Khan collects, uses and protects your personal information when you book a ticket, send a parcel or contact us, and how to reach us about it."}
     />
   );
 }
@@ -105,7 +105,7 @@ export function Terms() {
       lang={lang}
       id="terms"
       metaTitle={ur ? "شرائط و ضوابط" : "Terms and conditions"}
-      metaDescription={ur ? "نیو خان کے ٹکٹ، چارٹر اور پارسل بکنگ کی شرائط و ضوابط۔" : "Terms and conditions for New Khan tickets, charters and parcels."}
+      metaDescription={ur ? "نیو خان کے بس ٹکٹ، چارٹر اور پارسل کی شرائط و ضوابط: سیٹ بک کرنے، بس کرائے پر لینے یا پارسل بھیجنے پر لاگو ہونے والے اصول۔" : "Terms and conditions for New Khan bus tickets, charters and parcels: the rules that apply when you book a seat, hire a bus or send a parcel with us."}
     />
   );
 }
