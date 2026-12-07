@@ -121,7 +121,7 @@ export default function TicketCheck() {
       <div className="mx-auto w-full max-w-md">
         <div className="mb-4 flex items-center justify-between gap-3">
           <Link to={`/${lang}`} className="flex items-center gap-2 no-underline">
-            <img src="/new-khan-logo-2026.png" alt="New Khan" className="h-9 w-auto" />
+            <img src="/new-khan-logo-2026.webp" alt="New Khan" className="h-9 w-auto" />
             <span className="font-bold text-black">{t("title")}</span>
           </Link>
           <button type="button" onClick={switchLang} className="rounded-lg border-2 border-black bg-white px-3 py-1 text-sm font-semibold">

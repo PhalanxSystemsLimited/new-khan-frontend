@@ -179,7 +179,7 @@ export function Header({ lang }) {
     <header className="pk-header">
       <div className="container-nk pk-header-in">
         <Link to={href(lang)} className="pk-logo" aria-label="New Khan home">
-          <img src="/new-khan-logo-2026.png" alt="New Khan" />
+          <img src="/new-khan-logo-2026.webp" alt="New Khan" />
         </Link>
         <nav className="pk-nav" aria-label={xt(lang, "Main", "مینو")}>
           {MAIN.map(navLink)}
@@ -251,7 +251,7 @@ export function Footer({ lang }) {
     <footer className="pk-footer">
       <div className="container-nk pk-footer-in">
         <div>
-          <img src="/new-khan-logo-2026.png" alt="New Khan" style={{ height: 44, width: "auto" }} />
+          <img src="/new-khan-logo-2026.webp" alt="New Khan" style={{ height: 44, width: "auto" }} />
           <p>{xt(lang, "Intercity AC coaches since 1956.", "1956 سے شہروں کے درمیان اے سی کوچیں۔")}</p>
         </div>
         <div>
@@ -337,7 +337,7 @@ export function LangDialog({ lang }) {
             <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
           </svg>
         </button>
-        <img src="/new-khan-logo-2026.png" alt="New Khan" className="pk-langpop-logo" />
+        <img src="/new-khan-logo-2026.webp" alt="New Khan" className="pk-langpop-logo" />
         <p className="pk-langpop-t" id="pk-lang-t">Choose your language</p>
         <p className="pk-langpop-ur" lang="ur" dir="rtl">اپنی زبان منتخب کریں</p>
         <div className="pk-langpop-btns">

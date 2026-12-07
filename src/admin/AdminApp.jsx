@@ -191,7 +191,7 @@ function Gate({ children }) {
   const box = (title, body, action) => (
     <div className="flex min-h-screen items-center justify-center bg-neutral-100 p-4">
       <div className="w-full max-w-md rounded-2xl border-2 border-black bg-white p-6 text-center">
-        <img src="/new-khan-logo-2026.png" alt="New Khan" className="mx-auto h-12 w-auto" />
+        <img src="/new-khan-logo-2026.webp" alt="New Khan" className="mx-auto h-12 w-auto" />
         <h1 className="mt-4 text-xl font-extrabold text-black">{title}</h1>
         <p className="mt-2 text-sm text-mute">{body}</p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>
@@ -303,7 +303,7 @@ function Shell({ me }) {
               Menu
             </button>
             <Link to="/admin" className="flex items-center gap-2 no-underline">
-              <img src="/new-khan-logo-2026.png" alt="" className="h-8 w-auto" />
+              <img src="/new-khan-logo-2026.webp" alt="" className="h-8 w-auto" />
               <span className="font-extrabold text-black">Admin</span>
             </Link>
           </div>

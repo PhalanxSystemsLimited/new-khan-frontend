@@ -5,13 +5,13 @@ import { u } from "../lib/i18n";
 import { href, telLink, whatsappLink } from "../lib/links";
 import { echo, hasUrdu } from "../lib/echo";
 
-/** Transparent logo (1600 x 1092). Height drives the size. */
+/** Transparent logo (480 x 327 WebP; the 1600 px PNG is kept for search engines). Height drives the size. */
 export function Logo({ height = 44, dark = false }) {
   return (
     <img
-      src={dark ? "/new-khan-logo-dark-2026.png" : "/new-khan-logo-2026.png"}
+      src={dark ? "/new-khan-logo-dark-2026.webp" : "/new-khan-logo-2026.webp"}
       alt="New Khan"
-      width={Math.round((height * 1600) / 1092)}
+      width={Math.round((height * 480) / 327)}
       height={height}
       style={{ height, width: "auto" }}
     />

@@ -26,6 +26,24 @@ const preloads = [/^dm-sans-latin-wght-normal-.*\.woff2$/, /^bricolage-grotesque
   if (!f) throw new Error(`postbuild: no font file matching ${re} in dist/assets`);
   return `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin>`;
 });
+// src/main.jsx loads the saved site content first, then the app (src/App.jsx). Preloading the app's code lets the
+// browser download it while the content request is still out, instead of after it (it still runs after).
+const manifest = JSON.parse(fs.readFileSync(path.join(dist, ".vite", "manifest.json"), "utf8"));
+// The app is the chunk named "App" that the entry (index.html) imports on demand; its manifest key varies.
+const appKey = (manifest["index.html"]?.dynamicImports ?? []).find((k) => manifest[k]?.name === "App");
+if (!appKey) throw new Error("postbuild: the App chunk is not in the build manifest; update scripts/postbuild.mjs");
+const appFiles = new Set();
+(function walk(key) {
+  const c = manifest[key];
+  if (!c || c.isEntry || appFiles.has(c.file)) return;
+  appFiles.add(c.file);
+  for (const k of c.imports ?? []) walk(k);
+})(appKey);
+for (const f of appFiles) preloads.push(`<link rel="modulepreload" crossorigin href="/${f}">`);
+fs.rmSync(path.join(dist, ".vite"), { recursive: true, force: true }); // only needed here: not deployed
+// The API is on another address: open the connection to it while the page loads.
+const apiOrigin = env.VITE_API_MODE === "live" && /^https?:\/\//.test(env.VITE_API_URL ?? "") ? new URL(env.VITE_API_URL).origin : null;
+if (apiOrigin) preloads.unshift(`<link rel="preconnect" href="${apiOrigin}" crossorigin>`);
 const shell = fs.readFileSync(path.join(dist, "index.html"), "utf8");
 const template = shell.includes('rel="preload"') ? shell : shell.replace("</head>", () => `  ${preloads.join("\n    ")}\n  </head>`);
 fs.writeFileSync(path.join(dist, "index.html"), template);
