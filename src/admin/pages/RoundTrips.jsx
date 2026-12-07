@@ -158,7 +158,7 @@ export function RoundTrips() {
         </div>
         <form onSubmit={(e) => { e.preventDefault(); setF({ ...f, q: q.trim(), page: 1 }); }} className="flex items-end gap-2">
           <div>
-            <Label htmlFor="rt-q">Report ID, fleet no., route or voucher no.</Label>
+            <Label htmlFor="rt-q">Report ID, bus no., route or voucher no.</Label>
             <Input id="rt-q" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <Btn type="submit">Search</Btn>

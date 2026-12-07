@@ -77,7 +77,7 @@ export function RoundTripSheet({ report, printedAt = new Date() }) {
 
       {/* ===== Trip facts ===== */}
       <dl className="facts">
-        <div><dt>Fleet no.</dt><dd>{trip.fleetNo ?? "—"}</dd></div>
+        <div><dt>Bus</dt><dd>{trip.fleetNo ?? "—"}</dd></div>
         <div><dt>Report date</dt><dd>{dmy(trip.reportDate)}</dd></div>
         <div><dt>Driver</dt><dd>{trip.driverName || "—"}</dd></div>
         <div><dt>Fare collector</dt><dd>{trip.fareCollector || "—"}</dd></div>

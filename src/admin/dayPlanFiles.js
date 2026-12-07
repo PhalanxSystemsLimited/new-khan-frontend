@@ -29,13 +29,13 @@ export function downloadBlob(blob, name) {
 }
 
 export function makeCsv(plan) {
-  const head = ["Date", "Departure terminal", "Departure", "Delay (min)", "Route", "Stops and times", "Bus", "Fleet no.", "Driver", "Driver phone", "Conductor", "Conductor phone", "Hostess", "Seats sold", "Seats", "Status"];
+  const head = ["Date", "Departure terminal", "Departure", "Delay (min)", "Route", "Stops and times", "Bus", "Ownership", "Driver", "Driver phone", "Conductor", "Conductor phone", "Hostess", "Seats sold", "Seats", "Status"];
   const q = (v) => {
     const s = v === null || v === undefined ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const rows = plan.days.flatMap((d) =>
-    d.trips.map((t) => [d.date, t.terminal, time(t.stops[0]?.at ?? t.departureAt), t.delayMinutes || "", t.routeName, stopsText(t), t.busNo, t.fleetNo ?? "", t.driverName ?? "", t.driverPhone ?? "", t.conductorName ?? "", t.conductorPhone ?? "", t.hostessName ?? "", t.seatsSold, t.totalSeats, t.status]),
+    d.trips.map((t) => [d.date, t.terminal, time(t.stops[0]?.at ?? t.departureAt), t.delayMinutes || "", t.routeName, stopsText(t), t.busNo, t.ownership === "commissioned" ? "Commissioned" : t.ownership === "owned" ? "Owned" : "", t.driverName ?? "", t.driverPhone ?? "", t.conductorName ?? "", t.conductorPhone ?? "", t.hostessName ?? "", t.seatsSold, t.totalSeats, t.status]),
   );
   // BOM so Excel opens the file as UTF-8 (arrows and names show correctly).
   return new Blob(["﻿" + [head, ...rows].map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });

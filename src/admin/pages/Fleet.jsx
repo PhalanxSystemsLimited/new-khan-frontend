@@ -16,6 +16,13 @@ const NoDesignation = ({ what }) => (
   </p>
 );
 
+/** Who the bus belongs to: New Khan's own, or run on commission. */
+const OWNERSHIP = [
+  { value: "owned", label: "Owned" },
+  { value: "commissioned", label: "Commissioned" },
+];
+const ownershipLabel = (v) => OWNERSHIP.find((o) => o.value === v)?.label ?? "–";
+
 const AMENITIES = ["ac", "wifi", "charging", "snacks", "lcd", "washroom", "blanket", "water", "gps"].map((a) => ({ value: a, label: a }));
 
 /* ------------------------------------------------------------------ buses */
@@ -33,7 +40,7 @@ export function Buses() {
 
   const fields = (keepId) => [
     { name: "registrationNo", label: "Registration no.", type: "text", required: true, placeholder: "LES-1234" },
-    { name: "fleetNo", label: "Fleet no.", type: "text", placeholder: "NK-07" },
+    { name: "ownership", label: "Ownership", type: "select", required: true, options: OWNERSHIP },
     { name: "layoutId", label: "Seat layout", type: "select", numeric: true, required: true, options: layoutOpts(keepId), hint: "Can't be changed while future trips on this bus have bookings." },
     { name: "busClass", label: "Class", type: "select", required: true, options: BUS_CLASSES },
     { name: "make", label: "Make", type: "text", placeholder: "Higer" },
@@ -56,7 +63,7 @@ export function Buses() {
     <Page
       title="Buses"
       intro="Coaches in the fleet. A trip's seat map comes from its bus's seat layout."
-      actions={<Btn kind="primary" onClick={() => openForm({ title: "Add a bus", fields: fields(), initial: { busClass: "executive", isActive: true, amenities: ["ac"] }, onSubmit: save() })}>+ Add bus</Btn>}
+      actions={<Btn kind="primary" onClick={() => openForm({ title: "Add a bus", fields: fields(), initial: { ownership: "owned", busClass: "executive", isActive: true, amenities: ["ac"] }, onSubmit: save() })}>+ Add bus</Btn>}
     >
       <ErrorNote err={buses.err || layouts.err} onRetry={buses.reload} />
       <Table
@@ -65,7 +72,7 @@ export function Buses() {
         numbered={{ noun: ["bus", "buses"] }}
         cols={[
           { key: "registrationNo", label: "Registration", render: (r) => <b>{r.registrationNo}</b> },
-          { key: "fleetNo", label: "Fleet no." },
+          { key: "ownership", label: "Ownership", render: (r) => ownershipLabel(r.ownership) },
           { key: "layoutName", label: "Layout", render: (r) => `${r.layoutName} · ${r.totalSeats} seats` },
           { key: "busClass", label: "Class" },
           { key: "m", label: "Make / model", render: (r) => [r.make, r.model, r.manufactureYear].filter(Boolean).join(" ") || "–" },
@@ -76,7 +83,7 @@ export function Buses() {
             label: "",
             render: (r) => (
               <div className="flex gap-1">
-                <Btn small onClick={() => openForm({ title: `Edit ${r.registrationNo}`, fields: fields(r.layoutId), initial: { ...r, fleetNo: r.fleetNo ?? "", make: r.make ?? "", model: r.model ?? "", manufactureYear: r.manufactureYear ?? "", amenities: r.amenities ?? [] }, onSubmit: save(r.id, r) })}>
+                <Btn small onClick={() => openForm({ title: `Edit ${r.registrationNo}`, fields: fields(r.layoutId), initial: { ...r, ownership: r.ownership ?? "owned", make: r.make ?? "", model: r.model ?? "", manufactureYear: r.manufactureYear ?? "", amenities: r.amenities ?? [] }, onSubmit: save(r.id, r) })}>
                   Edit
                 </Btn>
                 <DeleteBtn aria-label={`Delete bus ${r.registrationNo}`} onClick={() => del({ title: `Delete bus ${r.registrationNo}?`, body: ONLY_UNUSED, run: () => adminApi.deleteBus(r.id), done: buses.reload, okBody: `Bus ${r.registrationNo} deleted.` })} />
