@@ -188,8 +188,20 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
   const buses = useLoad(() => (isNew ? adminApi.buses() : Promise.resolve([])), [isNew]);
 
   const byId = useMemo(() => new Map(terminals.map((t) => [String(t.id), t])), [terminals]);
-  const opts = [{ value: "", label: "Choose terminal" }, ...terminals.map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))];
-  const { out, problems, stops, total } = workOut(rows);
+  const opts = [{ value: "", label: "Choose terminal" }, ...terminals.map((t) => ({ value: t.id, label: t.isStopOnly ? `${t.cityName} · qasba (stop only)` : `${t.cityName} · ${t.name}` }))];
+  const worked = workOut(rows);
+  const { out, total } = worked;
+  // A qasba (stop-only town, no terminal): passengers only get off there, and a route never starts or ends there.
+  // The server applies the same rules.
+  const isQasba = (id) => Boolean(byId.get(String(id))?.isStopOnly);
+  const qasbaStops = (list) => list && list.map((s) => (isQasba(s.terminalId) ? { ...s, isBoardingPoint: false, isDroppingPoint: true } : s));
+  const stops = qasbaStops(worked.stops);
+  const problems = [
+    ...worked.problems,
+    ...[rows[0], rows[rows.length - 1]]
+      .filter((r) => r && isQasba(r.terminalId))
+      .map((r) => `${byId.get(String(r.terminalId)).cityName} is a qasba (stop only): a route starts and ends at a terminal.`),
+  ];
   const startMin = parseClock(start);
   const last = rows.length - 1;
 
@@ -211,7 +223,7 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
   const sameRoute = isNew ? routeWithStops(routes, ids) : undefined;
   const sameReturn = isNew ? routeWithStops(routes, [...ids].reverse()) : undefined;
   const wantReturn = isNew && withReturn && !sameReturn; // a return that already exists is not made again
-  const backStops = wantReturn && stops ? reverseStops(stops) : null;
+  const backStops = wantReturn && stops ? qasbaStops(reverseStops(stops)) : null;
   const update = setRows;
   const set = (i, k, v) => update((a) => a.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const move = (i, d) => update((a) => { const b = [...a]; [b[i], b[i + d]] = [b[i + d], b[i]]; return b; });
@@ -412,7 +424,12 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
                   <tr key={r.key}>
                     <td className={`${cell} text-center font-bold`}>{i}</td>
                     <td className={`${cell} min-w-[14rem]`}>
-                      <Select aria-label={`Stop ${i} terminal`} value={r.terminalId} onChange={(e) => set(i, "terminalId", e.target.value)} options={opts}
+                      <Select aria-label={`Stop ${i} terminal`} value={r.terminalId} options={opts}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          // A qasba is a short stop: the usual 0:10 stay is cleared (it can still be typed in).
+                          update((a) => a.map((x, j) => (j === i ? { ...x, terminalId: v, stay: isQasba(v) && x.stay === DEFAULT_STAY ? "" : x.stay } : x)));
+                        }}
                         className={tried && !r.terminalId ? errCls : ""} />
                     </td>
                     <td className={`${cell} whitespace-nowrap font-mono`} data-testid={`arr-${i}`}>{i === 0 ? "–" : o.arrive === null ? "?" : clockAt(startMin, o.arrive)}</td>
@@ -442,8 +459,14 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
                     )}
                     {more && (
                       <td className={`${cell} whitespace-nowrap`}>
-                        <label className="mr-2 inline-flex items-center gap-1"><input type="checkbox" className="accent-black" checked={r.boards} onChange={(e) => set(i, "boards", e.target.checked)} />Boards</label>
-                        <label className="inline-flex items-center gap-1"><input type="checkbox" className="accent-black" checked={r.drops} onChange={(e) => set(i, "drops", e.target.checked)} />Drops</label>
+                        {isQasba(r.terminalId) ? (
+                          <span className="text-xs" title="A qasba has no counter: tickets are sold to it, and the conductor adds passengers picked up there.">Drops only (qasba)</span>
+                        ) : (
+                          <>
+                            <label className="mr-2 inline-flex items-center gap-1"><input type="checkbox" className="accent-black" checked={r.boards} onChange={(e) => set(i, "boards", e.target.checked)} />Boards</label>
+                            <label className="inline-flex items-center gap-1"><input type="checkbox" className="accent-black" checked={r.drops} onChange={(e) => set(i, "drops", e.target.checked)} />Drops</label>
+                          </>
+                        )}
                       </td>
                     )}
                     <td className={`${cell} whitespace-nowrap`}>

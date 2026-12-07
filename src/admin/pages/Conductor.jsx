@@ -39,13 +39,20 @@ const remember = (no) => {
   }
 };
 
-/** The boarding dot in a seat's corner: green boarded, red did not travel (seat free), grey not boarded yet. */
+/** The boarding dot in a seat's corner: green boarded, red did not travel (seat free), blue got off at a qasba
+ *  (seat free), grey not boarded yet. */
 const DOT = {
   boarded: { cls: "bg-green-600", label: "boarded" },
   no_show: { cls: "bg-red-600", label: "did not travel, seat free" },
+  dropped_off: { cls: "bg-blue-600", label: "got off at a qasba, seat free" },
   waiting: { cls: "bg-neutral-400", label: "not boarded yet" },
 };
-const dotOf = (s) => (s.passenger ? s.passenger.boarding : s.noShow ? "no_show" : null);
+/** An empty seat freed twice (did not travel, then got off): the later of the two. */
+const freedOf = (s) => {
+  if (s.noShow && s.gotOff) return new Date(s.gotOff.freedAt) >= new Date(s.noShow.freedAt) ? s.gotOff : s.noShow;
+  return s.gotOff ?? s.noShow ?? null;
+};
+const dotOf = (s) => (s.passenger ? s.passenger.boarding : freedOf(s)?.boarding ?? null);
 
 function DotLegend() {
   return (
@@ -98,11 +105,11 @@ function SeatMap({ seats, onSeat }) {
                     disabled={!s.bookable}
                     onClick={() => onSeat(s)}
                     className={`relative flex h-14 w-14 flex-col items-center justify-center rounded-xl border-2 text-[11px] font-bold leading-tight ${cls}`}
-                    aria-label={p ? `Seat ${s.seatNumber}: ${p.name} to ${p.to}, ${dot.label}` : `Seat ${s.seatNumber}: empty${s.noShow ? " (passenger did not travel)" : ""}`}
+                    aria-label={p ? `Seat ${s.seatNumber}: ${p.name} to ${p.to}, ${dot.label}` : `Seat ${s.seatNumber}: empty${dot ? ` (${dot.label})` : ""}`}
                   >
                     {dot && <span data-dot={dotOf(s)} className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full ring-2 ring-white ${dot.cls}`} aria-hidden />}
                     <span>{s.seatNumber}</span>
-                    {p ? <span className="w-full truncate px-0.5 font-semibold">{p.to}</span> : <span className="font-normal">{s.noShow ? "no-show" : "empty"}</span>}
+                    {p ? <span className="w-full truncate px-0.5 font-semibold">{p.to}</span> : <span className="font-normal">{dotOf(s) === "dropped_off" ? "got off" : s.noShow ? "no-show" : "empty"}</span>}
                   </button>,
                 ];
               })}
@@ -174,12 +181,12 @@ export function ConductorScreen() {
 
   const taken = data?.seats.filter((s) => s.passenger).length ?? 0;
   const bookable = data?.seats.filter((s) => s.bookable).length ?? 0;
-  const free = data?.passengers.filter((p) => p.isFree && p.status !== "no_show").length ?? 0;
+  const free = data?.passengers.filter((p) => p.isFree && !["no_show", "dropped_off"].includes(p.status)).length ?? 0;
   const count = (k) => data?.passengers.filter((p) => p.boarding === k).length ?? 0;
   const byDest = data
     ? Object.entries(
         data.passengers
-          .filter((p) => p.status !== "no_show")
+          .filter((p) => !["no_show", "dropped_off"].includes(p.status))
           .reduce((m, p) => ({ ...m, [p.to]: [...(m[p.to] ?? []), p] }), {}),
       )
     : [];
@@ -215,7 +222,7 @@ export function ConductorScreen() {
               <div className="rounded-xl border border-neutral-300 p-2"><p className="text-xs text-mute">Free</p><p className="text-2xl font-extrabold">{free}</p></div>
             </div>
             <p className="mt-2 text-xs text-mute">
-              Stops: {data.stops.map((s) => `${s.city}${s.voucherGenerated ? " ✓" : ""}`).join(" → ")} (✓ = voucher generated, booking closed there).
+              Stops: {data.stops.map((s) => `${s.city}${s.isStopOnly ? " (qasba)" : ""}${s.voucherGenerated ? " ✓" : ""}`).join(" → ")} (✓ = voucher generated, booking closed there).
               Updated {new Date(data.loadedAt).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit" })}, refreshes every 30 seconds.
             </p>
           </Section>
@@ -225,7 +232,7 @@ export function ConductorScreen() {
               {data.roadBooking ? "Walk the bus: if a seat with a green dot is empty, tap it and mark the passenger as did not travel. Tap an empty seat to add a road passenger." : "Road passengers can be added once the first terminal has generated its voucher."}
             </p>
             <p className="mb-1 text-sm" data-testid="boarding-count">
-              <b>{count("boarded")}</b> boarded · <b>{count("no_show")}</b> did not travel · <b>{count("waiting")}</b> not boarded yet
+              <b>{count("boarded")}</b> boarded · <b>{count("dropped_off")}</b> got off · <b>{count("no_show")}</b> did not travel · <b>{count("waiting")}</b> not boarded yet
             </p>
             <DotLegend />
             <SeatMap seats={data.seats} onSeat={setSeat} />
@@ -258,6 +265,11 @@ export function ConductorScreen() {
                 <b>Did not travel:</b> {data.passengers.filter((p) => p.status === "no_show").map((p) => `${p.name}${p.noShowNote ? ` (${p.noShowNote})` : ""}`).join(", ")}
               </p>
             )}
+            {data.passengers.some((p) => p.status === "dropped_off") && (
+              <p className="mt-2 text-sm" data-testid="got-off-list">
+                <b>Got off:</b> {data.passengers.filter((p) => p.status === "dropped_off").map((p) => `${p.name} at ${p.droppedAt}`).join(", ")}
+              </p>
+            )}
           </Section>
         </>
       )}
@@ -287,6 +299,9 @@ function SeatDialog({ seat, data, justBooked, onClose, onDone, onBooked, onRefre
   const [f, setF] = useState({ name: "", gender: "male", phone: "", cnic: "", destinationStopId: road?.destinations.at(-1)?.id ?? "", fare: "", free: false });
   const [note, setNote] = useState("Did not travel");
   const [sure, setSure] = useState(false); // ticked before "did not travel": one tap must not empty a seat
+  const [offAt, setOffAt] = useState(p?.getOffStops?.at(-1)?.id ?? ""); // qasba where the passenger got off
+  const [sureOff, setSureOff] = useState(false);
+  const freed = freedOf(seat); // the last passenger who left this empty seat (did not travel / got off)
   const [busy, setBusy] = useState(false);
   const [triedRoad, setTriedRoad] = useState(false); // Book pressed: show the mobile number's message
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -326,6 +341,21 @@ function SeatDialog({ seat, data, justBooked, onClose, onDone, onBooked, onRefre
     setBusy(false);
     if (ok) onDone();
   }
+  async function gotOff(e) {
+    e.preventDefault();
+    const at = p.getOffStops.find((x) => String(x.id) === String(offAt));
+    if (!at) return;
+    setBusy(true);
+    const ok = await act(() => adminApi.conductorGotOff(p.ticketId, at.id), `Got off at ${at.city}`, `Seat ${seat.seatNumber} is now free for road passengers and the terminals ahead.`);
+    setBusy(false);
+    if (ok) onDone();
+  }
+  async function undoGotOff() {
+    setBusy(true);
+    const ok = await act(() => adminApi.conductorBackOn(seat.gotOff.ticketId), "Marked as on the bus", `${seat.gotOff.name} is back on seat ${seat.seatNumber}.`);
+    setBusy(false);
+    if (ok) onDone();
+  }
 
   if (p)
     return (
@@ -344,6 +374,7 @@ function SeatDialog({ seat, data, justBooked, onClose, onDone, onBooked, onRefre
           {p.boarding === "boarded" ? "Boarded" : p.boardsLater ? `Boards at ${p.from}` : "Not boarded yet"}
         </p>
         {seat.noShow && <p className="mt-2 rounded-xl bg-neutral-100 p-2 text-sm">Booked earlier by {seat.noShow.name}, who did not travel.</p>}
+        {seat.gotOff && <p className="mt-2 rounded-xl bg-neutral-100 p-2 text-sm">Earlier on this seat: {seat.gotOff.name}, who got off at {seat.gotOff.droppedAt}.</p>}
         {p.paid && !p.canMarkNoShow && p.boardsLater && (
           <p className="mt-3 text-sm text-mute">You can mark this passenger as did not travel once the bus has left {p.from} (its voucher is generated).</p>
         )}
@@ -357,6 +388,18 @@ function SeatDialog({ seat, data, justBooked, onClose, onDone, onBooked, onRefre
               Yes, {p.name} did not travel
             </label>
             <Btn kind="danger" type="submit" disabled={busy || !sure}>Mark as did not travel</Btn>
+          </form>
+        )}
+        {p.getOffStops?.length > 0 && (
+          <form onSubmit={gotOff} className="mt-4 grid gap-2 rounded-xl border border-blue-600 p-3" data-testid="got-off-form">
+            <Label htmlFor="go-at">Got off at a qasba</Label>
+            <Select id="go-at" value={offAt} onChange={(e) => setOffAt(e.target.value)} options={p.getOffStops.map((x) => ({ value: x.id, label: x.city }))} />
+            <p className="text-xs text-mute">Seat {seat.seatNumber} will be opened for road passengers and the terminals ahead. Getting off early is the passenger's choice: the fare is not refunded.</p>
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" className="h-5 w-5 accent-black" checked={sureOff} onChange={(e) => setSureOff(e.target.checked)} />
+              Yes, {p.name} got off
+            </label>
+            <Btn kind="primary" type="submit" disabled={busy || !sureOff || !offAt}>Mark as got off</Btn>
           </form>
         )}
         {(p.canAddLoad || slips.length > 0) && (
@@ -388,7 +431,15 @@ function SeatDialog({ seat, data, justBooked, onClose, onDone, onBooked, onRefre
 
   return (
     <Modal title={`Seat ${seat.seatNumber}: road passenger`} onClose={onClose}>
-      {seat.noShow?.canUndo && (
+      {freed === seat.gotOff && seat.gotOff?.canUndo && (
+        <div className="mb-4 grid gap-2 rounded-xl border-2 border-blue-600 p-3" data-testid="undo-got-off">
+          <p className="text-sm">
+            <b>{seat.gotOff.name}</b> ({seat.gotOff.from} → {seat.gotOff.to}) got off at {seat.gotOff.droppedAt}.
+          </p>
+          <Btn onClick={undoGotOff} disabled={busy}>Got off by mistake (undo)</Btn>
+        </div>
+      )}
+      {freed === seat.noShow && seat.noShow?.canUndo && (
         <div className="mb-4 grid gap-2 rounded-xl border-2 border-red-600 p-3" data-testid="undo-no-show">
           <p className="text-sm">
             <b>{seat.noShow.name}</b> ({seat.noShow.from} → {seat.noShow.to}) was marked as did not travel{seat.noShow.noShowNote ? `: ${seat.noShow.noShowNote}` : ""}.
@@ -401,6 +452,7 @@ function SeatDialog({ seat, data, justBooked, onClose, onDone, onBooked, onRefre
       ) : (
         <form onSubmit={book} className="grid gap-3">
           {seat.noShow && !seat.noShow.canUndo && <p className="rounded-xl bg-neutral-100 p-2 text-sm">{seat.noShow.name} booked this seat but did not travel.</p>}
+          {seat.gotOff && !seat.gotOff.canUndo && <p className="rounded-xl bg-neutral-100 p-2 text-sm">{seat.gotOff.name} got off at {seat.gotOff.droppedAt}.</p>}
           <p className="text-sm text-mute">Boarding after {road.fromCity}.</p>
           <div>
             <Label htmlFor="rp-name">Name *</Label>

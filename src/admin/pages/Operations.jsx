@@ -763,7 +763,7 @@ export function Bookings({ me, isAdmin, isManager }) {
             <div>
               <Label htmlFor="b-t">Boards at</Label>
               <Select id="b-t" value={q.terminalId} onChange={(e) => setQ({ ...q, terminalId: e.target.value })}
-                options={[{ value: "", label: "All terminals" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
+                options={[{ value: "", label: "All terminals" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive && !t.isStopOnly).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
             </div>
           )}
           <div>

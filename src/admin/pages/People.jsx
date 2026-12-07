@@ -28,7 +28,7 @@ export function Users({ me }) {
   const [ask, confirmNode] = useConfirm();
   const superAdmin = me.role === "super_admin";
   const locations = useLoad(() => adminApi.locations(), []);
-  const terminalOpts = (locations.data?.terminals ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }));
+  const terminalOpts = (locations.data?.terminals ?? []).filter((t) => t.isActive && !t.isStopOnly).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }));
 
   const role = (u) =>
     openForm({

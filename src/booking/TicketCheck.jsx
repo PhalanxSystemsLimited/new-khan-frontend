@@ -47,6 +47,7 @@ const T = {
   boarded: { en: "boarded", ur: "سوار" },
   notBoarded: { en: "not boarded yet", ur: "ابھی سوار نہیں" },
   noShow: { en: "did not travel", ur: "سفر نہیں کیا" },
+  gotOff: { en: "got off", ur: "اتر گئے" },
   openAdmin: { en: "Open the ticket in admin", ur: "ایڈمن میں ٹکٹ کھولیں" },
   readOnly: { en: "This page only shows the ticket. Nothing can be changed here.", ur: "یہ صفحہ صرف ٹکٹ دکھاتا ہے۔ یہاں کچھ تبدیل نہیں ہو سکتا۔" },
   website: { en: "New Khan website", ur: "نیو خان ویب سائٹ" },
@@ -176,7 +177,7 @@ export default function TicketCheck() {
               <span className="font-semibold">{s.name}</span>
               <span className="whitespace-nowrap">
                 {t("seat")} <b>{s.seat}</b>
-                {s.cancelled ? ` · ${t("seatCancelled")}` : x.staff && s.status ? ` · ${s.status === "boarded" ? t("boarded") : s.status === "no_show" ? t("noShow") : t("notBoarded")}` : ""}
+                {s.cancelled ? ` · ${t("seatCancelled")}` : x.staff && s.status ? ` · ${s.status === "boarded" ? t("boarded") : s.status === "no_show" ? t("noShow") : s.status === "dropped_off" ? t("gotOff") : t("notBoarded")}` : ""}
               </span>
             </li>
           ))}

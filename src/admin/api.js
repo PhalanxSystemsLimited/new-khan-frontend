@@ -194,6 +194,8 @@ export const adminApi = {
   conductorNoShow: (ticketId, note) => send("POST", `/conductor/tickets/${ticketId}/no-show`, { note }).then((r) => r.data),
   /** Undo "did not travel" (only while the seat has not been sold again). */
   conductorTravelled: (ticketId) => send("POST", `/conductor/tickets/${ticketId}/travelled`).then((r) => r.data),
+  conductorGotOff: (ticketId, stopId) => send("POST", `/conductor/tickets/${ticketId}/got-off`, { stopId }).then((r) => r.data),
+  conductorBackOn: (ticketId) => send("POST", `/conductor/tickets/${ticketId}/back-on`).then((r) => r.data),
 
   // round trip reports
   roundTrips: (q) => get(`/admin/round-trips${qs(q)}`),

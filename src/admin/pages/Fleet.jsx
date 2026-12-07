@@ -244,7 +244,8 @@ export function StaffDirectory() {
   const list = useLoad(() => adminApi.staffDirectory(), []);
   const locs = useLoad(() => adminApi.locations(), []);
   const [openForm, form] = useForm();
-  const terminalOpts = (locs.data?.terminals ?? []).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }));
+  // A qasba's stop point is not a terminal anyone works at.
+  const terminalOpts = (locs.data?.terminals ?? []).filter((t) => !t.isStopOnly).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }));
   const fields = [
     { name: "fullName", label: "Full name", type: "text", required: true },
     { name: "job", label: "Job", type: "select", required: true, options: JOBS },
@@ -292,14 +293,29 @@ export function Locations() {
   const locs = useLoad(() => adminApi.locations(), []);
   const [openForm, form] = useForm();
   const [del, delNode] = useDelete();
-  const cities = locs.data?.cities ?? [];
+  // A qasba (stop-only town) is a city whose only "terminal" is a hidden stop point: shown as a badge on the city,
+  // never in the Terminals list.
+  const stopOnlyCity = new Set((locs.data?.terminals ?? []).filter((t) => t.isStopOnly).map((t) => t.cityId));
+  const cities = (locs.data?.cities ?? []).map((c) => ({ ...c, stopOnly: stopOnlyCity.has(c.id) }));
+  const terminals = (locs.data?.terminals ?? []).filter((t) => !t.isStopOnly);
   const cityFields = [
     { name: "name", label: "Name", type: "text", required: true },
     { name: "province", label: "Province", type: "text" },
     { name: "isActive", label: "Active", type: "checkbox", checkLabel: "Shown in booking search" },
   ];
+  // Only when adding: a city cannot be switched between a terminal town and a qasba afterwards.
+  const addCityFields = [
+    ...cityFields,
+    {
+      name: "stopOnly",
+      label: "Qasba",
+      type: "checkbox",
+      checkLabel: "Stop only (qasba): no terminal here",
+      hint: "The bus stops briefly to drop passengers. Tickets can be sold to it; the conductor adds passengers picked up there. No counter, cargo or voucher. Add it to routes between two terminals.",
+    },
+  ];
   const termFields = [
-    { name: "cityId", label: "City", type: "select", numeric: true, required: true, options: cities.map((c) => ({ value: c.id, label: c.name })) },
+    { name: "cityId", label: "City", type: "select", numeric: true, required: true, options: cities.filter((c) => !c.stopOnly).map((c) => ({ value: c.id, label: c.name })) },
     { name: "name", label: "Name", type: "text", required: true, placeholder: "New Khan Mianwali Terminal" },
     // Optional: left empty, the system makes one from the city (NK-MUL, then NK-MUL-2 ...).
     { name: "code", label: "Code", type: "text", placeholder: "NK-MWI", hint: "Optional. Leave empty and one is made from the city (e.g. NK-MUL)." },
@@ -322,12 +338,12 @@ export function Locations() {
   return (
     <Page title="Cities & terminals" intro="Places used by booking: the From / To lists and route stops. The Terminals page that visitors read (addresses, hours) is edited under Website content.">
       <ErrorNote err={locs.err} onRetry={locs.reload} />
-      <Section title="Cities" actions={<Btn kind="primary" small onClick={() => openForm({ title: "Add a city", fields: cityFields, initial: { isActive: true }, onSubmit: saveCity() })}>+ Add city</Btn>}>
+      <Section title="Cities" actions={<Btn kind="primary" small onClick={() => openForm({ title: "Add a city", fields: addCityFields, initial: { isActive: true, stopOnly: false }, onSubmit: saveCity() })}>+ Add city</Btn>}>
         <Table
           loading={locs.loading}
           rows={cities}
           cols={[
-            { key: "name", label: "Name", render: (r) => <b>{r.name}</b> },
+            { key: "name", label: "Name", render: (r) => <><b>{r.name}</b>{r.stopOnly && <> <Badge tone="blue">Stop only (qasba)</Badge></>}</> },
             { key: "province", label: "Province" },
             { key: "isActive", label: "Status", render: (r) => <StatusBadge s={r.isActive ? "active" : "inactive"} /> },
             {
@@ -336,7 +352,7 @@ export function Locations() {
               render: (r) => (
                 <div className="flex gap-1">
                   <Btn small onClick={() => openForm({ title: `Edit ${r.name}`, fields: cityFields, initial: blank(r, ["province"]), onSubmit: saveCity(r.id) })}>Edit</Btn>
-                  <DeleteBtn aria-label={`Delete city ${r.name}`} onClick={() => del({ title: `Delete city ${r.name}?`, body: 'Only possible while the city has no terminals and no cargo rates. Otherwise untick "Active" in Edit to hide it from the booking search.', run: () => adminApi.deleteCity(r.id), done: locs.reload })} />
+                  <DeleteBtn aria-label={`Delete city ${r.name}`} onClick={() => del({ title: `Delete city ${r.name}?`, body: r.stopOnly ? 'Only possible while the qasba is on no route. Otherwise untick "Active" in Edit.' : 'Only possible while the city has no terminals and no cargo rates. Otherwise untick "Active" in Edit to hide it from the booking search.', run: () => adminApi.deleteCity(r.id), done: locs.reload })} />
                 </div>
               ),
             },
@@ -346,7 +362,7 @@ export function Locations() {
       <Section title="Terminals" actions={<Btn kind="primary" small onClick={() => openForm({ title: "Add a terminal", fields: termFields, initial: { isActive: true }, onSubmit: saveTerm() })}>+ Add terminal</Btn>}>
         <Table
           loading={locs.loading}
-          rows={locs.data?.terminals}
+          rows={locs.data ? terminals : undefined}
           cols={[
             { key: "name", label: "Name", render: (r) => <b>{r.name}</b> },
             { key: "cityName", label: "City" },

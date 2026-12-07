@@ -290,7 +290,7 @@ export const Badge = ({ tone = "grey", children }) => (
 );
 const STATUS_TONE = {
   confirmed: "green", completed: "green", succeeded: "green", processed: "green", arrived: "green", active: "green",
-  pending: "amber", requested: "amber", delayed: "amber", boarding: "blue", departed: "blue", approved: "blue", scheduled: "grey",
+  pending: "amber", requested: "amber", delayed: "amber", boarding: "blue", departed: "blue", boarded: "green", dropped_off: "blue", approved: "blue", scheduled: "grey",
   cancelled: "red", expired: "grey", refunded: "grey", rejected: "red", failed: "red", inactive: "red",
 };
 export const StatusBadge = ({ s }) => <Badge tone={STATUS_TONE[s] ?? "grey"}>{String(s ?? "–").replace(/_/g, " ")}</Badge>;

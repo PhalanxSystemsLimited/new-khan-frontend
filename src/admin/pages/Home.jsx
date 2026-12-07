@@ -269,7 +269,7 @@ export function CounterScreen({ me }) {
           <div className="max-sm:w-full">
             <Label htmlFor="ct-t">Terminal</Label>
             <Select id="ct-t" value={terminalId} onChange={(e) => setTerminalId(e.target.value)}
-              options={[{ value: "", label: "— choose —" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
+              options={[{ value: "", label: "— choose —" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive && !t.isStopOnly).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
           </div>
         )}
         <div className="max-sm:min-w-[7.5rem] max-sm:flex-1">
@@ -458,7 +458,7 @@ export function CargoScreen({ me }) {
           <div className="max-sm:w-full">
             <Label htmlFor="cg-t">Terminal</Label>
             <Select id="cg-t" value={terminalId} onChange={(e) => setTerminalId(e.target.value)}
-              options={[{ value: "", label: "— choose —" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
+              options={[{ value: "", label: "— choose —" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive && !t.isStopOnly).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
           </div>
         )}
         <div className="max-sm:min-w-[7.5rem] max-sm:flex-1">

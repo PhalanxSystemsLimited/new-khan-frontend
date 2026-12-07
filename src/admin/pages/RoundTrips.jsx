@@ -756,7 +756,7 @@ function VoucherModal({ legs, start, terminals, onroute, platforms, onClose, onS
   const [online, setOnline] = useState(() => (v?.online ?? []).map((s) => ({ platformId: s.platformId ?? "", name: s.platformName, seats: s.seats, amount: s.amount })));
   const [busy, setBusy] = useState(false);
   const set = (k, x) => setF((p) => ({ ...p, [k]: x }));
-  const termOpts = useMemo(() => [{ value: "", label: "— type a name below —" }, ...terminals.filter((t) => t.isActive || t.id === f.terminalId).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))], [terminals, f.terminalId]);
+  const termOpts = useMemo(() => [{ value: "", label: "— type a name below —" }, ...terminals.filter((t) => (t.isActive && !t.isStopOnly) || t.id === f.terminalId).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))], [terminals, f.terminalId]);
   const onlineTotal = online.reduce((s, o) => s + int(o.amount), 0);
   const totalSale = int(f.incTerminal) + int(f.incEnroute) + onlineTotal;
 

@@ -415,7 +415,7 @@ export function TripVoucherDetail({ isManager }) {
             { key: "fare", label: "Fare", className: "text-right", render: (p) => (p.isFree ? <Badge tone="blue">free</Badge> : money(p.fare)) },
             { key: "paid", label: "Paid via", render: (p) => `${CHANNEL[p.channel] ?? p.channel}${p.paidBy ? ` · ${PAID_BY[p.paidBy] ?? p.paidBy}` : ""}` },
             { key: "pnr", label: "Booking", render: (p) => <span className="font-mono text-xs">{p.pnr}</span> },
-            { key: "status", label: "Status", render: (p) => (p.status === "no_show" ? <><Badge tone="red">did not travel</Badge>{p.noShowNote ? <div className="text-xs text-mute">{p.noShowNote}</div> : null}</> : <StatusBadge s={p.status} />) },
+            { key: "status", label: "Status", render: (p) => (p.status === "no_show" ? <><Badge tone="red">did not travel</Badge>{p.noShowNote ? <div className="text-xs text-mute">{p.noShowNote}</div> : null}</> : p.status === "dropped_off" ? <Badge tone="blue">got off</Badge> : <StatusBadge s={p.status} />) },
           ]}
         />
       </Section>

@@ -468,7 +468,7 @@ export function LoginModal({ employee, me, onClose, onSaved }) {
             <div>
               <Label htmlFor="lg-t">Terminal{["agent", "cargo"].includes(role) ? " *" : ""}</Label>
               <Select id="lg-t" value={terminalId} onChange={(e) => setTerminalId(e.target.value)}
-                options={[{ value: "", label: "—" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
+                options={[{ value: "", label: "—" }, ...(locs.data?.terminals ?? []).filter((t) => t.isActive && !t.isStopOnly).map((t) => ({ value: t.id, label: `${t.cityName} · ${t.name}` }))]} />
             </div>
           )}
         </div>
