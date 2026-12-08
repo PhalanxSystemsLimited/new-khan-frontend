@@ -11,6 +11,7 @@
 import { CnicInput, PhoneInput, phoneMessage } from "../../components/PatternFields";
 import { CNIC_MESSAGES, cnicProblem, formatCnic } from "../../lib/cnic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { adminApi } from "../api";
 import { act, Badge, Btn, ErrorNote, Filters, Input, Label, Modal, Page, pkDate, Section, Select, SkeletonBar, SkeletonCards, StatusBadge, Table, useConfirm, useLoad } from "../ui";
@@ -329,15 +330,11 @@ export function CounterScreen({ me }) {
           trip={selling}
           startCity={destCity}
           onClose={() => setSelling(null)}
-          // Sold. Bluetooth printer (RawBT) on this phone: printed from here, the clerk stays on the counter. Otherwise
-          // straight to the ticket, which prints itself. Either way the "sold" bar (Reprint, Undo) is on the counter.
-          onSold={(b) => {
-            setSelling(null);
-            if (printMode() === "rawbt") {
-              setSoldKey((k) => k + 1);
-              deps.reload();
-              printOnBluetooth(b.id);
-            } else navigate(`/admin/ticket/${b.id}?print=1`);
+          // Sold: the seat map stays open with the ticket preview on top (Print, Undo). The counter list and its
+          // "sold" bar (Reprint, Undo) are brought up to date behind it.
+          onSold={() => {
+            setSoldKey((k) => k + 1);
+            deps.reload();
           }}
         />
       )}
@@ -590,14 +587,14 @@ function QuickSale({ trip, startCity, onClose, onSold }) {
   // Unticked: every seat carries the customer's name and number. Ticked: a seat may have its own (blank = the customer's).
   const [each, setEach] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [sold, setSold] = useState(false); // sold: the window is on its way to the printed ticket
+  const [preview, setPreview] = useState(null); // the sale just made: { id, pnr, total, soldAt }, shown in TicketPreview
   const fare = trip.destinations.find((x) => String(x.stopId) === String(dest))?.fare ?? 0;
   const [gone, setGone] = useState(""); // "Seat 12 was just sold…" after a refresh unpicked it
 
   // Keeps the seats current while the window is open: every 30 seconds and when staff come back to the tab, quietly
-  // (a failed refresh keeps the map as it is). Not while a sale is being saved or after it is done.
+  // (a failed refresh keeps the map as it is). Not while a sale is being saved.
   const busyRef = useRef(false);
-  busyRef.current = busy || Boolean(sold);
+  busyRef.current = busy;
   const lastRefresh = useRef(Date.now());
   const refreshSeats = useCallback(async () => {
     if (busyRef.current || document.visibilityState === "hidden") return;
@@ -655,6 +652,16 @@ function QuickSale({ trip, startCity, onClose, onSold }) {
 
   const seatOf = (id) => grid.list.find((s) => s.seatId === id);
 
+  /** Ready for the next customer: seats, names, numbers and CNIC cleared; the destination stays. */
+  const clearForm = () => {
+    setPicked([]);
+    setPax({});
+    setContact({ name: "", phone: "", cnic: "" });
+    setEach(false);
+    setTriedSale(false);
+    setGone("");
+  };
+
   async function sell(e) {
     e.preventDefault();
     if (!picked.length) return act(() => Promise.reject(new Error("Choose at least one seat.")));
@@ -689,23 +696,26 @@ function QuickSale({ trip, startCity, onClose, onSold }) {
         await adminApi.cancelBooking(booking.id, "Counter sale not completed").catch(() => {});
         throw err;
       }
-    }, "Ticket sold", "Printing the ticket…");
+    }, "Ticket sold");
     setBusy(false);
+    busyRef.current = false; // the refreshes below must run now, not wait for the next render
     if (ok) {
-      // One press: sold, then straight to the printed ticket. No "ticket sold" window to close. The counter shows
-      // a "sold" bar with Reprint, and Undo for 15 seconds in case it was a mistake.
-      setSold(true);
-      saveLastSale({ id: booking.id, pnr: booking.pnr, seats: picked.length, total: Number(booking.totalAmount), soldAt: Date.now() });
+      // Sold. The ticket preview opens over the seat map (Print, Undo, Close); the form is cleared for the next
+      // customer (the destination stays) and the map shows the seats just sold as taken. The counter also gets
+      // the "sold" bar (Reprint, Undo for 15 seconds).
+      const sale = { id: booking.id, pnr: booking.pnr, seats: picked.length, total: Number(booking.totalAmount), soldAt: Date.now() };
+      saveLastSale(sale);
+      setPreview(sale);
+      clearForm();
       onSold(booking);
+      lastRefresh.current = 0;
+      refreshSeats();
     } else {
       // Not sold (often: a seat was just taken): show the seats as they are now.
-      busyRef.current = false;
       lastRefresh.current = 0;
       refreshSeats();
     }
   }
-
-  if (sold) return null;
 
   const goingTo = (id) => (
     <div>
@@ -831,13 +841,171 @@ function QuickSale({ trip, startCity, onClose, onSold }) {
               <p className="text-2xl font-extrabold">Rs {money(picked.length * fare)} <span className="text-sm font-semibold text-mute">cash</span></p>
             </div>
             <div className="flex gap-2">
-              <Btn kind="primary" type="submit" className="min-h-12 flex-1 text-base" disabled={busy || !picked.length}>{busy ? "Selling…" : "Cash received · sell & print"}</Btn>
+              <Btn kind="primary" type="submit" className="min-h-12 flex-1 text-base" disabled={busy || !picked.length}>{busy ? "Selling…" : "Cash received · sell"}</Btn>
               <Btn className="min-h-12" onClick={onClose}>Cancel</Btn>
             </div>
           </div>
         </div>
       </form>
+      {preview && (
+        <TicketPreview
+          sale={preview}
+          onClose={() => setPreview(null)}
+          onUndone={() => {
+            setPreview(null);
+            onSold();
+            lastRefresh.current = 0;
+            refreshSeats();
+          }}
+        />
+      )}
     </Modal>
+  );
+}
+
+/**
+ * The ticket just sold, over the seat map: what will print, a big Print button, Undo for the first 15 seconds and
+ * Close (back to the same seat map). Print goes to the Bluetooth printer (RawBT) or this device's print window, where
+ * only the ticket is printed: while this window is open, the page prints the ticket and nothing else.
+ */
+function TicketPreview({ sale, onClose, onUndone }) {
+  const b = useLoad(() => adminApi.booking(sale.id), [sale.id]);
+  const [mode, setModeState] = useState(printMode);
+  const setMode = (m) => { setPrintMode(m); setModeState(m); };
+  const bluetooth = mode === "rawbt";
+  const [width, setWidthState] = useState(savedPaper);
+  const setWidth = (w) => {
+    setWidthState(w);
+    try {
+      localStorage.setItem(PAPER_KEY, String(w));
+    } catch {
+      /* not remembered */
+    }
+  };
+  const [now, setNow] = useState(Date.now());
+  const [busy, setBusy] = useState(false);
+  const [ask, confirmNode] = useConfirm();
+  const left = Math.max(0, Math.ceil((sale.soldAt + UNDO_MS - now) / 1000));
+  useEffect(() => {
+    if (left <= 0) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [left > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // While this window is open, printing the page prints only the ticket (on the chosen paper), not the seat map.
+  useEffect(() => {
+    const st = document.createElement("style");
+    st.textContent = `@media print { @page { size: ${width}mm auto; margin: 3mm ${PAPER[width].side}mm; } body > *:not(#nk-print-ticket) { display: none !important; } dialog { display: none !important; } body { background: #fff !important; } }`;
+    document.head.appendChild(st);
+    return () => st.remove();
+  }, [width]);
+
+  const print = async () => {
+    if (!b.data) return;
+    if (bluetooth) {
+      try {
+        printTicketRawbt(b.data);
+      } catch {
+        await act(() => Promise.reject(new Error("The ticket could not be sent to the printer. Check the printer is on, then press Print again.")));
+      }
+    } else window.print();
+  };
+  const undo = async () => {
+    if (!(await ask(`Undo the sale of ${sale.pnr}?`, `The ticket is cancelled and the seats are free again. Hand back Rs ${money(sale.total)} cash to the customer.`, { confirm: "Yes, undo the sale" }))) return;
+    setBusy(true);
+    const ok = await act(() => adminApi.undoSale(sale.id), "Sale undone", `Hand back Rs ${money(sale.total)} cash.`);
+    setBusy(false);
+    if (ok) {
+      saveLastSale(null);
+      onUndone();
+    }
+  };
+
+  return (
+    <Modal title={`Ticket ${sale.pnr} sold`} onClose={onClose} small>
+      <div className="grid gap-4" data-testid="ticket-preview">
+        <p className="rounded-xl border-2 border-green-700 bg-green-50 p-3 text-green-950">
+          <b>Sold</b> · {sale.seats} seat{sale.seats === 1 ? "" : "s"} · <b>Rs {money(sale.total)}</b> cash
+        </p>
+        <ErrorNote err={b.err} onRetry={b.reload} />
+        <div className="flex justify-center overflow-x-auto rounded-xl bg-neutral-200 p-3">
+          {b.data ? (
+            <div className="shadow" style={{ zoom: width === 58 ? 1.35 : 1.05 }}>
+              <TicketSlip x={b.data} width={width} />
+            </div>
+          ) : (
+            !b.err && <p className="p-6 text-sm">Preparing the ticket…</p>
+          )}
+        </div>
+        {(isAndroid() || bluetooth) && (
+          <Select aria-label="Print with" value={mode} onChange={(e) => setMode(e.target.value)}
+            options={[{ value: "screen", label: "Print with: this phone's print screen" }, { value: "rawbt", label: "Print with: Bluetooth printer (RawBT app)" }]} />
+        )}
+        {!bluetooth && (
+          <Select aria-label="Paper width" value={width} onChange={(e) => setWidth(Number(e.target.value))} options={[{ value: 58, label: "57/58 mm paper" }, { value: 80, label: "80 mm paper" }]} />
+        )}
+        {/* Always in view at the bottom of the window, however long the ticket: no scrolling to find Print. */}
+        <div className="sticky bottom-0 -mx-5 -mb-5 grid gap-2 border-t border-neutral-200 bg-white px-5 py-4 shadow-[0_-8px_16px_-12px_rgba(0,0,0,0.25)]">
+          <Btn kind="primary" className="min-h-14 w-full text-lg" disabled={!b.data} onClick={print}>Print ticket</Btn>
+          {bluetooth && <p className="text-center text-xs text-mute">Nothing printed? Check the printer is on, then press Print ticket again.</p>}
+          <div className="grid grid-cols-2 gap-2">
+            {left > 0 ? (
+              <Btn className="min-h-11 border-red-700 text-red-800" disabled={busy} onClick={undo}>Undo sale ({left}s)</Btn>
+            ) : (
+              <span />
+            )}
+            <Btn className="min-h-11" onClick={onClose}>Close · next customer</Btn>
+          </div>
+        </div>
+      </div>
+      {/* The copy that prints: outside the windows, shown only on paper. */}
+      {b.data && createPortal(
+        <div id="nk-print-ticket" className="hidden print:block">
+          <TicketSlip x={b.data} width={width} />
+        </div>,
+        document.body,
+      )}
+      {confirmNode}
+    </Modal>
+  );
+}
+
+/** The printed ticket itself (the ticket page and the preview after a counter sale). `width`: 58 or 80 (mm paper). */
+function TicketSlip({ x, width }) {
+  const row = (l, v, bold) => <div className="flex justify-between gap-2"><span>{l}</span><span className={bold ? "font-bold" : ""}>{v}</span></div>;
+  const dash = <div className="my-1 border-t border-dashed border-black" />;
+  const paid = (x.payments ?? []).filter((p) => p.status === "succeeded").reduce((s, p) => s + Number(p.amount), 0);
+  return (
+    <div className="mx-auto bg-white p-2 font-mono text-black print:p-0" style={{ width: `${PAPER[width].body}mm`, fontSize: width === 58 ? "8pt" : "10pt", lineHeight: 1.35 }}>
+      <div className="text-center">
+        <div className="font-bold">NEW KHAN ROAD RUNNERS</div>
+        <div className="font-bold">Bus ticket</div>
+        <div className="my-1 text-[1.4em] font-bold tracking-wider">{x.pnr}</div>
+      </div>
+      {dash}
+      <div>{x.routeName}</div>
+      {row("From", x.boardingTerminal)}
+      {row("Departs", `${new Date(x.boardingAt).toLocaleDateString("en-GB", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" })} ${time(x.boardingAt)}`, true)}
+      {row("To", x.droppingTerminal)}
+      {row("Arrives", time(x.droppingAt))}
+      {dash}
+      {(x.tickets ?? []).map((t) => (
+        <div key={t.id}>{row(`Seat ${t.seatNumber}`, `${t.passengerName} (${t.passengerGender === "female" ? "F" : "M"})`)}</div>
+      ))}
+      {dash}
+      {row("Total", `Rs ${money(x.totalAmount)}`, true)}
+      {row("Paid", `Rs ${money(paid)} cash`)}
+      {row("Status", x.status)}
+      {dash}
+      {x.ticketQr?.svg && (
+        <div className="my-1 text-center">
+          {/* SVG made by the server's QR library from the ticket's check link (/t/<code>). */}
+          <div className="mx-auto [&>svg]:block [&>svg]:h-full [&>svg]:w-full" style={{ width: width === 58 ? "26mm" : "30mm", height: width === 58 ? "26mm" : "30mm" }} dangerouslySetInnerHTML={{ __html: x.ticketQr.svg }} />
+          <div className="mt-0.5 text-[0.85em]">Scan to check this ticket</div>
+        </div>
+      )}
+      <div className="text-center text-[0.9em]">Please be at the terminal 30 minutes before departure. Keep this ticket for the journey.</div>
+    </div>
   );
 }
 
@@ -907,9 +1075,6 @@ export function TicketPrint() {
   if (b.err) return <div className="p-6"><ErrorNote err={b.err} onRetry={b.reload} /></div>;
   const x = b.data;
   if (!x) return <p className="p-6 text-sm">{autoPrint ? "Preparing the ticket for printing…" : "Loading…"}</p>;
-  const row = (l, v, bold) => <div className="flex justify-between gap-2"><span>{l}</span><span className={bold ? "font-bold" : ""}>{v}</span></div>;
-  const dash = <div className="my-1 border-t border-dashed border-black" />;
-  const paid = (x.payments ?? []).filter((p) => p.status === "succeeded").reduce((s, p) => s + Number(p.amount), 0);
   return (
     <div className="min-h-screen bg-neutral-200 py-4 print:bg-white print:py-0">
       <div className="slip-tools mx-auto mb-3 flex max-w-md flex-wrap items-center justify-center gap-2 px-3">
@@ -930,36 +1095,7 @@ export function TicketPrint() {
           </p>
         )}
       </div>
-      <div className="mx-auto bg-white p-2 font-mono text-black print:p-0" style={{ width: `${PAPER[width].body}mm`, fontSize: width === 58 ? "8pt" : "10pt", lineHeight: 1.35 }}>
-        <div className="text-center">
-          <div className="font-bold">NEW KHAN ROAD RUNNERS</div>
-          <div className="font-bold">Bus ticket</div>
-          <div className="my-1 text-[1.4em] font-bold tracking-wider">{x.pnr}</div>
-        </div>
-        {dash}
-        <div>{x.routeName}</div>
-        {row("From", x.boardingTerminal)}
-        {row("Departs", `${new Date(x.boardingAt).toLocaleDateString("en-GB", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" })} ${time(x.boardingAt)}`, true)}
-        {row("To", x.droppingTerminal)}
-        {row("Arrives", time(x.droppingAt))}
-        {dash}
-        {(x.tickets ?? []).map((t) => (
-          <div key={t.id}>{row(`Seat ${t.seatNumber}`, `${t.passengerName} (${t.passengerGender === "female" ? "F" : "M"})`)}</div>
-        ))}
-        {dash}
-        {row("Total", `Rs ${money(x.totalAmount)}`, true)}
-        {row("Paid", `Rs ${money(paid)} cash`)}
-        {row("Status", x.status)}
-        {dash}
-        {x.ticketQr?.svg && (
-          <div className="my-1 text-center">
-            {/* SVG made by the server's QR library from the ticket's check link (/t/<code>). */}
-            <div className="mx-auto [&>svg]:block [&>svg]:h-full [&>svg]:w-full" style={{ width: width === 58 ? "26mm" : "30mm", height: width === 58 ? "26mm" : "30mm" }} dangerouslySetInnerHTML={{ __html: x.ticketQr.svg }} />
-            <div className="mt-0.5 text-[0.85em]">Scan to check this ticket</div>
-          </div>
-        )}
-        <div className="text-center text-[0.9em]">Please be at the terminal 30 minutes before departure. Keep this ticket for the journey.</div>
-      </div>
+      <TicketSlip x={x} width={width} />
     </div>
   );
 }

@@ -398,6 +398,9 @@ export function Modal({ title, onClose, children, wide = false, size, fullOnPhon
       data-phone={small ? "small" : "full"}
       onCancel={(e) => {
         e.preventDefault();
+        // Escape closes only this window: React would otherwise pass it on to a window underneath (the ticket
+        // preview over the seat map), closing that one too.
+        e.stopPropagation();
         onClose();
       }}
       className={`m-auto max-h-[90vh] overflow-y-auto rounded-2xl border-2 border-black p-0 backdrop:bg-black/60 ${size === "xl" ? "w-[min(96vw,72rem)]" : wide ? "w-[min(96vw,64rem)]" : "w-[min(94vw,34rem)]"} ${fullOnPhone ? "max-sm:m-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0" : ""}`}
