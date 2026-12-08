@@ -244,10 +244,12 @@
 
   /* ---------- Footer ---------- */
   :where(html.nk-site) .pk-footer { border-top: 1px solid var(--m-line); }
-  :where(html.nk-site) .pk-footer-in { grid-template-columns: 1fr 1fr; gap: 18px 16px; padding-block: 28px 100px; font-size: 13px; }
+  :where(html.nk-site) .pk-footer-in { grid-template-columns: 1fr 1fr; gap: 18px 16px; padding-block: 28px 24px; font-size: 13px; }
   :where(html.nk-site) .pk-footer-in > div:first-child { grid-column: 1 / -1; }
   :where(html.nk-site) .pk-footer-in > div:first-child img { height: 36px !important; }
   :where(html.nk-site) .pk-footer-links { gap: 6px; }
+  :where(html.nk-site) .phx-band-in { padding-block: 18px 100px; gap: 22px; }
+  :where(html.nk-site) .phx-row { font-size: 12.5px; }
 }
 
 /* ======================= Booking flow (phones) ======================= */

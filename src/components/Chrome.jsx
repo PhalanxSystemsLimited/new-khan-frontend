@@ -275,6 +275,19 @@ export function Footer({ lang }) {
         {/* Who operates the service (the registered company), across the full width under the columns. */}
         {legalLine(lang) && <p className="pk-footer-legal">{legalLine(lang)}</p>}
       </div>
+      {/* Dark band under the footer: copyright, tagline and the "Powered by Phalanx Systems" credit. */}
+      <div className="phx-band">
+        <div className="container-nk phx-band-in">
+          <div className="phx-row">
+            <span>{xt(lang, `© ${new Date().getFullYear()} New Khan. All rights reserved.`, `© ${new Date().getFullYear()} نیو خان۔ جملہ حقوق محفوظ ہیں۔`)}</span>
+            <span>{xt(lang, "Safe, comfortable intercity travel since 1956.", "1956 سے محفوظ اور آرام دہ بین الشہری سفر")}</span>
+          </div>
+          <a className="phx-credit" dir="ltr" href="https://phalanxsystemsltd.com/" target="_blank" rel="noopener" aria-label="Powered by Phalanx Systems Limited">
+            <span className="phx-rule"><i /><img src="/phalanx-logo.webp" alt="" width="96" height="96" loading="lazy" decoding="async" /><i /></span>
+            <span className="phx-name"><small className="ltr">Powered by</small><b className="ltr">Phalanx Systems</b><em className="ltr">Limited</em></span>
+          </a>
+        </div>
+      </div>
     </footer>
   );
 }
