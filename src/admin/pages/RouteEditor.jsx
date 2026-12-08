@@ -164,7 +164,7 @@ const abbr = (city = "") => {
  * initial (new route): stops, name, code and distance to start from ("Make return route" of a saved route).
  * onMakeReturn (saved route): shows "Make return route".
  */
-export function RouteEditor({ title, route, terminals, schedules = [], routes = [], initial, onMakeReturn, onClose, onSaved, isNew }) {
+export function RouteEditor({ title, route, terminals, schedules = [], routes = [], initial, onMakeReturn, onSchedulesAdded, onClose, onSaved, isNew }) {
   const startStops = initial?.stops ?? route?.stops;
   const [rows, setRows] = useState(() => (startStops?.length ? rowsFromStops(startStops) : [blankRow(), blankRow()]));
   const [code, setCode] = useState(initial?.code ?? "");
@@ -172,7 +172,8 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
   const [name, setName] = useState(initial?.name ?? "");
   const [nameTouched, setNameTouched] = useState(Boolean(initial?.name));
   const [distance, setDistance] = useState(initial?.distance ?? "");
-  const times = schedules.map((s) => s.departureTime.slice(0, 5)).sort();
+  // Each time once (two schedules can share a time: two buses at 06:00).
+  const times = [...new Set(schedules.map((s) => s.departureTime.slice(0, 5)))].sort();
   const [start, setStart] = useState(times[0] ?? "06:00");
   const [more, setMore] = useState(() => Boolean(startStops?.some((s) => Number(s.kmFromOrigin) || !s.isBoardingPoint || !s.isDroppingPoint)));
   const [sched, setSched] = useState(null); // "Also create schedules": { times, busClass, defaultBusId, days, from }
@@ -185,6 +186,7 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ask, askNode] = useConfirm();
+  const [adding, setAdding] = useState(false); // "Add schedules" window (saved route)
   const buses = useLoad(() => (isNew ? adminApi.buses() : Promise.resolve([])), [isNew]);
 
   const byId = useMemo(() => new Map(terminals.map((t) => [String(t.id), t])), [terminals]);
@@ -236,11 +238,7 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
       return b;
     });
 
-  const schedProblems = [];
-  if (sched) {
-    if (!sched.times.length || sched.times.some((t) => !/^\d{2}:\d{2}$/.test(t))) schedProblems.push("Fill in every departure time, or remove it.");
-    if (!sched.days.length) schedProblems.push("Choose at least one day the schedules run.");
-  }
+  const schedProblems = sched ? scheduleProblems(sched) : [];
   const allProblems = [
     ...(isNew && !/^[A-Za-z0-9-]{2,20}$/.test(code.trim()) ? ["Code: 2 to 20 letters, numbers or dashes, e.g. LAH-DIK."] : []),
     ...(isNew && name.trim().length < 3 ? ["Fill in the route name."] : []),
@@ -264,17 +262,7 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
           name: name.trim(),
           ...(distance !== "" ? { distanceKm: Number(distance) } : {}),
           stops,
-          ...(sched
-            ? {
-                schedules: {
-                  times: sched.times,
-                  busClass: sched.busClass,
-                  ...(sched.defaultBusId ? { defaultBusId: Number(sched.defaultBusId) } : {}),
-                  daysOfWeek: sched.days,
-                  effectiveFrom: sched.from || undefined,
-                },
-              }
-            : {}),
+          ...(sched ? { schedules: scheduleBody(sched) } : {}),
           ...(backStops
             ? {
                 returnRoute: {
@@ -495,55 +483,10 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
         <div className="mt-4 rounded-xl border border-neutral-300 p-3">
           <label className="flex items-center gap-2 font-semibold">
             <input id="r-sched" type="checkbox" className="accent-black" checked={Boolean(sched)}
-              onChange={(e) => setSched(e.target.checked ? { times: [start], busClass: "executive", defaultBusId: "", days: [1, 2, 3, 4, 5, 6, 7], from: pkDate() } : null)} />
+              onChange={(e) => setSched(e.target.checked ? blankSchedules(start) : null)} />
             Also create schedules (the departure times of this route)
           </label>
-          {sched && (
-            <div className="mt-3 grid gap-3">
-              <div>
-                <Label>Departure times from the first stop</Label>
-                <div className="flex flex-wrap items-center gap-2">
-                  {sched.times.map((t, k) => (
-                    <span key={k} className="flex items-center gap-1">
-                      <Input type="time" aria-label={`Departure time ${k + 1}`} className="w-32" value={t}
-                        onChange={(e) => setSched((s) => ({ ...s, times: s.times.map((x, j) => (j === k ? e.target.value : x)) }))} />
-                      <Btn small kind="danger" disabled={sched.times.length <= 1} aria-label={`Remove departure time ${k + 1}`}
-                        onClick={() => setSched((s) => ({ ...s, times: s.times.filter((_, j) => j !== k) }))}>✕</Btn>
-                    </span>
-                  ))}
-                  <Btn small onClick={() => setSched((s) => ({ ...s, times: [...s.times, ""] }))}>+ Add time</Btn>
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <Label htmlFor="r-class">Bus class</Label>
-                  <Select id="r-class" value={sched.busClass} options={BUS_CLASSES} onChange={(e) => setSched((s) => ({ ...s, busClass: e.target.value }))} />
-                </div>
-                <div>
-                  <Label htmlFor="r-bus">Default bus</Label>
-                  <Select id="r-bus" value={sched.defaultBusId} onChange={(e) => setSched((s) => ({ ...s, defaultBusId: e.target.value }))}
-                    options={[{ value: "", label: "None yet" }, ...(buses.data ?? []).filter((b) => b.isActive).map((b) => ({ value: b.id, label: `${b.registrationNo}${b.fleetNo ? ` (${b.fleetNo})` : ""} · ${b.busClass}` }))]} />
-                </div>
-                <div>
-                  <Label htmlFor="r-from">From date</Label>
-                  <Input id="r-from" type="date" value={sched.from} onChange={(e) => setSched((s) => ({ ...s, from: e.target.value }))} />
-                </div>
-              </div>
-              <div>
-                <Label>Runs on</Label>
-                <div className="flex flex-wrap gap-3 text-sm">
-                  {DAYS.map((d, k) => (
-                    <label key={d} className="flex items-center gap-1">
-                      <input type="checkbox" className="accent-black" checked={sched.days.includes(k + 1)}
-                        onChange={(e) => setSched((s) => ({ ...s, days: e.target.checked ? [...s.days, k + 1].sort() : s.days.filter((x) => x !== k + 1) }))} />
-                      {d}
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <p className="text-xs text-mute">Each time becomes a schedule. Create its trips afterwards on Schedules &amp; trips → Create trips (a default bus is needed for that).</p>
-            </div>
-          )}
+          {sched && <ScheduleFields sched={sched} setSched={setSched} buses={buses.data} />}
         </div>
       )}
 
@@ -606,9 +549,168 @@ export function RouteEditor({ title, route, terminals, schedules = [], routes = 
       <div className="mt-4 flex flex-wrap gap-2">
         <Btn kind="primary" disabled={busy} onClick={save}>{busy ? "Saving…" : isNew ? "Create route" : "Save stops & times"}</Btn>
         <Btn onClick={onClose}>Cancel</Btn>
-        {!isNew && onMakeReturn && (
-          <Btn className="sm:ml-auto" onClick={onMakeReturn} title="A new route with these saved stops the other way">Make return route</Btn>
+        {!isNew && onSchedulesAdded && (
+          <Btn className="sm:ml-auto" onClick={async () => {
+            // A route that already has schedules: say which, and ask before adding more.
+            if (schedules.length && !(await ask(
+              `This route already has ${schedules.length} schedule${schedules.length === 1 ? "" : "s"}`,
+              <>
+                {[...schedules].sort((a, b) => a.departureTime.localeCompare(b.departureTime)).map((s) => (
+                  <span key={s.id} className="block font-semibold">{scheduleLine(s)}</span>
+                ))}
+                <span className="mt-2 block">Do you still want to add more?</span>
+              </>,
+              { danger: false, confirm: "Yes, add more" },
+            ))) return;
+            setAdding(true);
+          }} title="Departure times for this route, as on New route">Add schedules</Btn>
         )}
+        {!isNew && onMakeReturn && (
+          <Btn className={onSchedulesAdded ? "" : "sm:ml-auto"} onClick={onMakeReturn} title="A new route with these saved stops the other way">Make return route</Btn>
+        )}
+      </div>
+      {adding && (
+        <AddSchedules route={route} existing={schedules} start={start}
+          onClose={() => setAdding(false)}
+          onAdded={(made) => { setAdding(false); onSchedulesAdded(made); }} />
+      )}
+      {askNode}
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ schedules (New route and Add schedules) */
+
+/** The schedule form's starting values: one departure time, every day, from today. */
+const blankSchedules = (time) => ({ times: [time], busClass: "executive", defaultBusId: "", days: [1, 2, 3, 4, 5, 6, 7], from: pkDate() });
+
+/** What stops the schedules being saved, in plain words. */
+function scheduleProblems(sched) {
+  const p = [];
+  if (!sched.times.length || sched.times.some((t) => !/^\d{2}:\d{2}$/.test(t))) p.push("Fill in every departure time, or remove it.");
+  if (!sched.days.length) p.push("Choose at least one day the schedules run.");
+  return p;
+}
+
+/** The form's values as the server takes them (New route's "schedules", and Add schedules). */
+const scheduleBody = (sched) => ({
+  times: sched.times,
+  busClass: sched.busClass,
+  ...(sched.defaultBusId ? { defaultBusId: Number(sched.defaultBusId) } : {}),
+  daysOfWeek: sched.days,
+  effectiveFrom: sched.from || undefined,
+});
+
+/** "06:00 · every day · bus CAV 5085" (or "Mon, Wed · no bus yet · not active"). */
+function scheduleLine(s) {
+  const days = s.daysOfWeek?.length === 7 ? "every day" : (s.daysOfWeek ?? []).map((d) => DAYS[d - 1]).join(", ");
+  return `${s.departureTime.slice(0, 5)} · ${days} · ${s.defaultBus ? `bus ${s.defaultBus}` : "no bus yet"}${s.isActive === false ? " · not active" : ""}`;
+}
+
+/** Departure times, bus class, default bus, from date and days: the same fields on New route and Add schedules. */
+function ScheduleFields({ sched, setSched, buses, dupes = [] }) {
+  return (
+    <div className="mt-3 grid gap-3">
+      <div>
+        <Label>Departure times from the first stop</Label>
+        <div className="flex flex-wrap items-center gap-2">
+          {sched.times.map((t, k) => (
+            <span key={k} className="flex items-center gap-1">
+              <Input type="time" aria-label={`Departure time ${k + 1}`} className={`w-32 ${dupes.includes(t) ? "!border-amber-500" : ""}`} value={t}
+                onChange={(e) => setSched((s) => ({ ...s, times: s.times.map((x, j) => (j === k ? e.target.value : x)) }))} />
+              <Btn small kind="danger" disabled={sched.times.length <= 1} aria-label={`Remove departure time ${k + 1}`}
+                onClick={() => setSched((s) => ({ ...s, times: s.times.filter((_, j) => j !== k) }))}>✕</Btn>
+            </span>
+          ))}
+          <Btn small onClick={() => setSched((s) => ({ ...s, times: [...s.times, ""] }))}>+ Add time</Btn>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <Label htmlFor="r-class">Bus class</Label>
+          <Select id="r-class" value={sched.busClass} options={BUS_CLASSES} onChange={(e) => setSched((s) => ({ ...s, busClass: e.target.value }))} />
+        </div>
+        <div>
+          <Label htmlFor="r-bus">Default bus</Label>
+          <Select id="r-bus" value={sched.defaultBusId} onChange={(e) => setSched((s) => ({ ...s, defaultBusId: e.target.value }))}
+            options={[{ value: "", label: "None yet" }, ...(buses ?? []).filter((b) => b.isActive).map((b) => ({ value: b.id, label: `${b.registrationNo}${b.fleetNo ? ` (${b.fleetNo})` : ""} · ${b.busClass}` }))]} />
+        </div>
+        <div>
+          <Label htmlFor="r-from">From date</Label>
+          <Input id="r-from" type="date" value={sched.from} onChange={(e) => setSched((s) => ({ ...s, from: e.target.value }))} />
+        </div>
+      </div>
+      <div>
+        <Label>Runs on</Label>
+        <div className="flex flex-wrap gap-3 text-sm">
+          {DAYS.map((d, k) => (
+            <label key={d} className="flex items-center gap-1">
+              <input type="checkbox" className="accent-black" checked={sched.days.includes(k + 1)}
+                onChange={(e) => setSched((s) => ({ ...s, days: e.target.checked ? [...s.days, k + 1].sort() : s.days.filter((x) => x !== k + 1) }))} />
+              {d}
+            </label>
+          ))}
+        </div>
+      </div>
+      <p className="text-xs text-mute">Each time becomes a schedule. Create its trips afterwards on Schedules &amp; trips → Create trips (a default bus is needed for that).</p>
+    </div>
+  );
+}
+
+/**
+ * "Add schedules" on a saved route: the New route schedule form on its own. A time the route already has is flagged
+ * (two buses at the same time), and saving it asks first.
+ */
+function AddSchedules({ route, existing, start, onClose, onAdded }) {
+  const buses = useLoad(() => adminApi.buses(), []);
+  const [sched, setSched] = useState(() => blankSchedules(start));
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [ask, askNode] = useConfirm();
+  const have = new Set(existing.map((s) => s.departureTime.slice(0, 5)));
+  const dupes = [...new Set(sched.times.filter((t) => have.has(t)))];
+  const problems = scheduleProblems(sched);
+
+  async function save() {
+    setTried(true);
+    if (problems.length) return;
+    if (dupes.length && !(await ask(
+      `${dupes.join(", ")} ${dupes.length === 1 ? "is" : "are"} already scheduled`,
+      `This route already has a schedule at ${dupes.join(", ")}. Adding ${dupes.length === 1 ? "it" : "them"} again means two buses at the same time. Add anyway?`,
+      { danger: false, confirm: "Yes, add anyway" },
+    ))) return;
+    setBusy(true);
+    let made = null;
+    const ok = await act(async () => {
+      made = await adminApi.addRouteSchedules(route.id, scheduleBody(sched));
+    });
+    setBusy(false);
+    if (!ok) return;
+    toast(`${made.length} schedule${made.length === 1 ? "" : "s"} created`, {
+      body: `${route.code}: ${made.map((s) => s.departureTime.slice(0, 5)).join(", ")}. Create their trips on Schedules & trips → Create trips.`,
+      duration: 8000,
+    });
+    onAdded(made);
+  }
+
+  return (
+    <Modal title={`Add schedules · ${route.name}`} onClose={onClose} wide>
+      <div data-testid="add-schedules">
+        {dupes.length > 0 && (
+          <p role="note" className="rounded-xl border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+            <b>{dupes.join(", ")}</b> {dupes.length === 1 ? "already has" : "already have"} a schedule on this route: adding {dupes.length === 1 ? "it" : "them"} again means two buses at the same time.
+          </p>
+        )}
+        <ScheduleFields sched={sched} setSched={setSched} buses={buses.data} dupes={dupes} />
+        {tried && problems.length > 0 && (
+          <ul role="alert" className="mt-3 list-disc rounded-xl border-2 border-red-600 bg-red-50 p-3 pl-7 text-sm text-red-800">
+            {problems.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Btn kind="primary" disabled={busy} onClick={save}>{busy ? "Saving…" : "Create schedules"}</Btn>
+          <Btn onClick={onClose}>Cancel</Btn>
+        </div>
       </div>
       {askNode}
     </Modal>

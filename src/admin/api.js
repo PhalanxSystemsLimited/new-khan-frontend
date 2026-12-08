@@ -86,6 +86,8 @@ export const adminApi = {
   routes: () => get("/admin/routes").then((r) => r.data),
   route: (id) => get(`/admin/routes/${id}`).then((r) => r.data),
   createRoute: (b) => send("POST", "/routes", b), // { data: route, schedules }
+  /** Add schedules on a saved route (same fields as New route's "Also create schedules"): the schedules made. */
+  addRouteSchedules: (id, b) => send("POST", `/routes/${id}/schedules`, b).then((r) => r.data),
   updateRoute: (id, b) => send("PATCH", `/routes/${id}`, b).then((r) => r.data),
   // flags: { deleteFares, confirmTimesChange }. Returns { data: route, inPlace }.
   replaceStops: (id, stops, flags = {}) =>

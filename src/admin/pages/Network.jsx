@@ -54,7 +54,16 @@ export function RoutesPage() {
   };
   const openStops = async (r) => {
     try {
-      setEditor({ ...(await loadRoute(r)), title: `Stops & times · ${r.name}`, onMakeReturn: () => { setEditor(null); makeReturn(r); } });
+      setEditor({
+        ...(await loadRoute(r)),
+        title: `Stops & times · ${r.name}`,
+        onMakeReturn: () => { setEditor(null); makeReturn(r); },
+        // Added schedules show at once in the window (its "This route's schedules" list).
+        onSchedulesAdded: async () => {
+          const all = await adminApi.schedules().catch(() => null);
+          if (all) setEditor((e) => e && { ...e, schedules: all.filter((s) => s.routeId === r.id) });
+        },
+      });
     } catch (e) {
       act(() => Promise.reject(e));
     }
