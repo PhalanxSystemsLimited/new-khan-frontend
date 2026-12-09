@@ -246,7 +246,7 @@ export function CounterScreen({ me }) {
   const left = leftAll.filter(going);
   const arriving = all.filter((t) => t.section === "arriving");
   const card = (t) => (
-    <DepartureCard key={`${t.tripId}-${t.stopId}`} t={t} date={d.date} onSell={setSelling} onArrived={arrived} />
+    <DepartureCard key={`${t.tripId}-${t.stopId}`} t={t} date={d.date} onSell={setSelling} onArrived={arrived} canSetFares={["admin", "super_admin"].includes(me.role)} />
   );
   const [soldKey, setSoldKey] = useState(0); // re-reads the "sold" bar after an Undo
 
@@ -347,8 +347,11 @@ export function CounterScreen({ me }) {
 }
 
 /** One bus on the counter screen. */
-function DepartureCard({ t, date, onSell, onArrived }) {
+function DepartureCard({ t, date, onSell, onArrived, canSetFares }) {
   const late = t.section === "late";
+  // Stops this bus cannot be sold to from here: no fare of its class. Said on the card, so a missing fare is not
+  // just a missing Sell button. Only while it could still be on sale here.
+  const noFare = !t.voucher && !late && !t.endsHere && ["scheduled", "delayed", "boarding", "departed"].includes(t.status) ? t.noFareTo ?? [] : [];
   return (
     <div data-ui="card" className={`rounded-2xl border-2 bg-white p-4 max-sm:border max-sm:shadow-sm ${late && t.canSell ? "border-red-600 max-sm:border-red-300" : t.canSell ? "border-black max-sm:border-gray-200" : "border-neutral-300 max-sm:border-gray-200"}`}>
       {/* Phone: time and seats on one row, then the bus, its labels and full-width buttons. Wider screens: buttons
@@ -383,6 +386,15 @@ function DepartureCard({ t, date, onSell, onArrived }) {
             {t.voucher ? <Badge tone="green">voucher {t.voucher.voucherNo} · booking closed</Badge> : t.canSell ? <Badge tone="amber">booking open here</Badge> : null}
             {t.endsHere && <Badge>ends here</Badge>}
           </div>
+          {noFare.length > 0 && (
+            <p role="status" className="mt-2 max-w-xl rounded-lg border border-amber-500 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+              ⚠ {t.boardsHere
+                ? <>No {t.busClass} fare to {noFare.join(", ")}: {noFare.length === 1 ? "that stop" : "those stops"} can't be sold on this bus.</>
+                : <>Can't sell: this bus is {t.busClass} and there is no {t.busClass} fare from here on this route.</>}
+              {" "}
+              {canSetFares ? <Link to="/admin/fares" className="underline">Set it on Fares</Link> : "Ask an admin to set it on the Fares page."}
+            </p>
+          )}
         </div>
         <div className="sm:text-end">
           {t.boardsHere && <p className="text-3xl font-extrabold max-sm:hidden">{t.seatsLeft}<span className="text-base font-semibold text-mute"> / {t.seats} seats left</span></p>}

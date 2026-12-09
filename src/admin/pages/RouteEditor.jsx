@@ -608,7 +608,28 @@ function scheduleLine(s) {
 }
 
 /** Departure times, bus class, default bus, from date and days: the same fields on New route and Add schedules. */
-function ScheduleFields({ sched, setSched, buses, dupes = [] }) {
+/**
+ * What the schedule form says when the class, or the default bus's class, has stop pairs with no fare on the route.
+ * coverage: { pairs, missing: { class: [pair] } } of a saved route (none for a route not saved yet).
+ */
+function scheduleFareWarnings(sched, buses, coverage) {
+  if (!coverage) return [];
+  const say = (klass, what) => {
+    const n = coverage.missing?.[klass]?.length ?? 0;
+    if (!n) return null;
+    return n >= coverage.pairs
+      ? `This route has no ${klass} fare, so ${what} can't be sold. You can still save; then set the ${klass} fares on the Fares page.`
+      : `${n} of ${coverage.pairs} stop pairs on this route have no ${klass} fare, so those seats on ${what} can't be sold. Set them on the Fares page.`;
+  };
+  const bus = (buses ?? []).find((b) => String(b.id) === String(sched.defaultBusId));
+  return [
+    say(sched.busClass, `${sched.busClass} buses`),
+    bus && bus.busClass !== sched.busClass ? say(bus.busClass, `bus ${bus.registrationNo} (${bus.busClass})`) : null,
+  ].filter(Boolean);
+}
+
+function ScheduleFields({ sched, setSched, buses, dupes = [], coverage = null }) {
+  const fareWarnings = scheduleFareWarnings(sched, buses, coverage);
   return (
     <div className="mt-3 grid gap-3">
       <div>
@@ -640,6 +661,9 @@ function ScheduleFields({ sched, setSched, buses, dupes = [] }) {
           <Input id="r-from" type="date" value={sched.from} onChange={(e) => setSched((s) => ({ ...s, from: e.target.value }))} />
         </div>
       </div>
+      {fareWarnings.map((w) => (
+        <p key={w} role="status" className="rounded-lg border border-amber-500 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">⚠ {w}</p>
+      ))}
       <div>
         <Label>Runs on</Label>
         <div className="flex flex-wrap gap-3 text-sm">
@@ -663,6 +687,7 @@ function ScheduleFields({ sched, setSched, buses, dupes = [] }) {
  */
 function AddSchedules({ route, existing, start, onClose, onAdded }) {
   const buses = useLoad(() => adminApi.buses(), []);
+  const coverage = useLoad(() => adminApi.fareCoverage(route.id), [route.id]); // missing fares per class, today
   const [sched, setSched] = useState(() => blankSchedules(start));
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -701,7 +726,7 @@ function AddSchedules({ route, existing, start, onClose, onAdded }) {
             <b>{dupes.join(", ")}</b> {dupes.length === 1 ? "already has" : "already have"} a schedule on this route: adding {dupes.length === 1 ? "it" : "them"} again means two buses at the same time.
           </p>
         )}
-        <ScheduleFields sched={sched} setSched={setSched} buses={buses.data} dupes={dupes} />
+        <ScheduleFields sched={sched} setSched={setSched} buses={buses.data} dupes={dupes} coverage={coverage.data} />
         {tried && problems.length > 0 && (
           <ul role="alert" className="mt-3 list-disc rounded-xl border-2 border-red-600 bg-red-50 p-3 pl-7 text-sm text-red-800">
             {problems.map((p) => <li key={p}>{p}</li>)}

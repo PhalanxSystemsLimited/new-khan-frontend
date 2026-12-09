@@ -139,15 +139,32 @@ export function RoutesPage() {
 
 /* ------------------------------------------------------------------ fares */
 
+/** "3 of 5 stop pairs" / "all 5 stop pairs". */
+const pairsText = (n, of) => (n >= of ? `all ${of} stop pair${of === 1 ? "" : "s"}` : `${n} of ${of} stop pairs`);
+
+/** Who uses a class on a route (fares/gaps): "2 upcoming trips (first 9 Dec 2026, 5:00 pm, bus CAV 5085) and 1 schedule". */
+function gapUse(g) {
+  const parts = [];
+  if (g.trips) parts.push(`${g.trips} upcoming trip${g.trips === 1 ? "" : "s"}${g.firstTrip ? ` (first ${fmtDT(g.firstTrip.departureAt)}, bus ${g.firstTrip.busNo})` : ""}`);
+  if (g.schedules) parts.push(`${g.schedules} schedule${g.schedules === 1 ? "" : "s"}`);
+  return parts.join(" and ");
+}
+
 export function Fares() {
   const routes = useLoad(() => adminApi.routes(), []);
+  // Routes and classes in use (schedules, upcoming trips) that have stop pairs with no fare, on every route.
+  const gaps = useLoad(() => adminApi.fareGaps(), []);
   const [routeId, setRouteId] = useState("");
   const rid = routeId || routes.data?.find((r) => r.isActive)?.id || "";
   const detail = useLoad(() => (rid ? adminApi.route(rid) : Promise.resolve(null)), [rid]);
   const fares = useLoad(() => (rid ? adminApi.fares(rid) : Promise.resolve([])), [rid]);
-  const [cls, setCls] = useState("executive");
+  const routeGaps = (gaps.data ?? []).filter((g) => String(g.routeId) === String(rid));
+  // The class of the "missing" list: the one picked, else the first class in use here with missing fares.
+  const [clsPicked, setCls] = useState("");
+  const cls = clsPicked || routeGaps[0]?.busClass || "executive";
   const [openForm, form] = useForm();
   const [del, delNode] = useDelete();
+  const reload = () => { fares.reload(); gaps.reload(); };
 
   const stops = detail.data?.stops ?? [];
   const missing = useMemo(() => {
@@ -157,7 +174,14 @@ export function Fares() {
     return out;
   }, [stops, fares.data, cls]);
 
-  const add = (from, to) =>
+  /** "Fix now" on the all-routes box: show that route and class, then its missing pairs. */
+  const fixNow = (g) => {
+    setRouteId(String(g.routeId));
+    setCls(g.busClass);
+    setTimeout(() => document.getElementById(`fare-gap-${g.busClass}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 350);
+  };
+
+  const add = (from, to, klass = cls) =>
     openForm({
       title: "Set a fare",
       note: "Price per seat between two stops for one bus class. Applies to new bookings from the 'valid from' date.",
@@ -169,8 +193,8 @@ export function Fares() {
         { name: "validFrom", label: "Valid from", type: "date", hint: "Blank = today." },
         { name: "validTo", label: "Valid to", type: "date", hint: "Blank = no end date." },
       ],
-      initial: { fromStopId: from?.id ?? "", toStopId: to?.id ?? "", busClass: cls },
-      onSubmit: (b) => act(() => adminApi.createFare({ ...b, routeId: Number(rid) }), "Fare saved").then((ok) => (ok && fares.reload(), ok)),
+      initial: { fromStopId: from?.id ?? "", toStopId: to?.id ?? "", busClass: klass },
+      onSubmit: (b) => act(() => adminApi.createFare({ ...b, routeId: Number(rid) }), "Fare saved").then((ok) => (ok && reload(), ok)),
     });
 
   const edit = (f) =>
@@ -182,22 +206,46 @@ export function Fares() {
         { name: "validTo", label: "Valid to", type: "date", nullable: true, hint: "Blank = no end date." },
       ],
       initial: { amount: f.amount, validTo: f.validTo ?? "" },
-      onSubmit: (b) => act(() => adminApi.updateFare(f.id, b), "Fare saved").then((ok) => (ok && fares.reload(), ok)),
+      onSubmit: (b) => act(() => adminApi.updateFare(f.id, b), "Fare saved").then((ok) => (ok && reload(), ok)),
     });
+
+  const routeName = routes.data?.find((r) => String(r.id) === String(rid))?.name ?? "";
+  // The picked class's own list, unless that class is already shown as in use above it.
+  const showPicked = missing.length > 0 && !routeGaps.some((g) => g.busClass === cls);
 
   return (
     <Page title="Fares" intro="Booking prices come from this table. A trip between two stops is only bookable when a fare exists for the bus's class." actions={rid && <Btn kind="primary" onClick={() => add()}>+ Set fare</Btn>}>
+      {/* Every route: classes in use with missing fares (buses that cannot be sold), or all clear. */}
+      {gaps.data && gaps.data.length > 0 && (
+        <div className="mb-5 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4" data-testid="fare-gaps-all">
+          <p className="font-bold text-amber-900">⚠ Some buses can't be sold because fares are missing</p>
+          <ul className="mt-2 grid gap-2">
+            {gaps.data.map((g) => (
+              <li key={`${g.routeId}-${g.busClass}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-amber-950">
+                <span>
+                  <b>{g.routeName}</b>: <b>{g.busClass}</b>, {pairsText(g.missing.length, g.pairs)} without a fare.
+                  {gapUse(g) && <> Used by {gapUse(g)}.</>}
+                </span>
+                <Btn small onClick={() => fixNow(g)} aria-label={`Fix now: ${g.routeName}, ${g.busClass}`}>Fix now</Btn>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {gaps.data && gaps.data.length === 0 && (
+        <p className="mb-4 text-sm font-semibold text-green-800">✓ All classes in use on every route have their fares.</p>
+      )}
       <Filters>
         <div>
           <Label htmlFor="f-route">Route</Label>
-          <Select id="f-route" value={rid} onChange={(e) => setRouteId(e.target.value)} options={(routes.data ?? []).map((r) => ({ value: r.id, label: `${r.name}${r.isActive ? "" : " (off)"}` }))} />
+          <Select id="f-route" value={rid} onChange={(e) => { setRouteId(e.target.value); setCls(""); }} options={(routes.data ?? []).map((r) => ({ value: r.id, label: `${r.name}${r.isActive ? "" : " (off)"}` }))} />
         </div>
         <div>
           <Label htmlFor="f-cls">Class (for missing list)</Label>
           <Select id="f-cls" value={cls} onChange={(e) => setCls(e.target.value)} options={BUS_CLASSES} />
         </div>
       </Filters>
-      <ErrorNote err={routes.err || detail.err || fares.err} />
+      <ErrorNote err={routes.err || detail.err || fares.err || gaps.err} />
       <Table
         loading={fares.loading}
         rows={fares.data}
@@ -220,7 +268,7 @@ export function Fares() {
                     title: `Delete the ${r.busClass} fare ${r.fromTerminal} → ${r.toTerminal}?`,
                     body: "Seats already sold keep their price. Without a fare, this stop pair cannot be booked on this class until a new fare is set.",
                     run: () => adminApi.deleteFare(r.id),
-                    done: fares.reload,
+                    done: reload,
                   })}
                 />
               </div>
@@ -228,8 +276,22 @@ export function Fares() {
           },
         ]}
       />
-      {missing.length > 0 && (
-        <div className="mt-5 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4">
+      {/* This route: every class in use with missing fares (checked on each trip's day), then the picked class. */}
+      {routeGaps.map((g) => (
+        <div key={g.busClass} id={`fare-gap-${g.busClass}`} className="mt-5 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4">
+          <p className="font-bold text-amber-900">
+            ⚠ {routeName}: {pairsText(g.missing.length, g.pairs)} have no {g.busClass} fare, so those seats can't be sold on {g.busClass} buses.
+          </p>
+          {gapUse(g) && <p className="mt-1 text-sm text-amber-950">Used by {gapUse(g)}.</p>}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {g.missing.map((m) => (
+              <Btn key={`${m.fromStopId}-${m.toStopId}`} small onClick={() => add({ id: m.fromStopId }, { id: m.toStopId }, g.busClass)}>{m.fromTerminal} → {m.toTerminal}</Btn>
+            ))}
+          </div>
+        </div>
+      ))}
+      {showPicked && (
+        <div id={`fare-gap-${cls}`} className="mt-5 rounded-2xl border-2 border-amber-500 bg-amber-50 p-4">
           <p className="font-bold text-amber-900">{missing.length} stop pair(s) have no {cls} fare, so they can't be booked on {cls} buses:</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {missing.map(([a, b]) => (
@@ -239,6 +301,7 @@ export function Fares() {
         </div>
       )}
       {form}
+      {delNode}
     </Page>
   );
 }
@@ -249,6 +312,8 @@ export function Schedules() {
   const list = useLoad(() => adminApi.schedules(), []);
   const routes = useLoad(() => adminApi.routes(), []);
   const buses = useLoad(() => adminApi.buses(), []);
+  // Missing fares of every class on every active route (today), so the form can warn while a class or bus is chosen.
+  const coverage = useLoad(() => adminApi.fareCoverageAll(), []);
   const [openForm, form] = useForm();
   const [result, setResult] = useState(null);
   const builder = useRouteBuilder();
@@ -259,9 +324,25 @@ export function Schedules() {
   // The open form keeps the field list it was opened with, so it reads the routes and terminals through this:
   // they may still be loading (or be reloaded) while the form is open.
   const live = useRef({ builder, routes: [] });
-  live.current = { builder, routes: routes.data ?? [] };
+  live.current = { builder, routes: routes.data ?? [], coverage: coverage.data ?? [], buses: buses.data ?? [] };
   const pickedRoute = (choice) => describeRoute(choice, live.current.builder, live.current.routes);
-  const fields = (isNew) => [
+  /** A class with stop pairs that have no fare on the route: what the form says under the field (or null). */
+  const fareWarn = (routeId, klass, what) => {
+    const cov = live.current.coverage.find((c) => String(c.routeId) === String(routeId));
+    const n = cov?.missing?.[klass] ?? 0;
+    if (!cov || !n) return null;
+    return n >= cov.pairs
+      ? `This route has no ${klass} fare, so ${what} can't be sold. You can still save; then set the ${klass} fares on the Fares page.`
+      : `${n} of ${cov.pairs} stop pairs on this route have no ${klass} fare, so those seats on ${what} can't be sold. Set them on the Fares page.`;
+  };
+  const fields = (isNew, fixedRouteId) => {
+    // The saved route the form is on (a new schedule: the route chosen, or the saved route the chosen locations match).
+    const routeOf = (vals) => {
+      if (!isNew) return fixedRouteId;
+      const d = pickedRoute(vals.route);
+      return d.route?.id ?? d.match?.id ?? null;
+    };
+    return [
     // A saved route, or locations chosen one by one (RoutePicker).
     ...(isNew
       ? [{
@@ -275,13 +356,21 @@ export function Schedules() {
         }]
       : []),
     { name: "departureTime", label: "Departs (from first stop, Pakistan time)", type: "time", required: true },
-    { name: "busClass", label: "Bus class", type: "select", required: true, options: BUS_CLASSES },
-    { name: "defaultBusId", label: "Default bus", type: "select", numeric: true, nullable: true, options: busOpts, hint: "Needed to generate trips." },
+    { name: "busClass", label: "Bus class", type: "select", required: true, options: BUS_CLASSES, warn: (klass, vals) => klass && fareWarn(routeOf(vals), klass, `${klass} buses`) },
+    {
+      name: "defaultBusId", label: "Default bus", type: "select", numeric: true, nullable: true, options: busOpts, hint: "Needed to generate trips.",
+      // A default bus of another class than the schedule's: its trips are sold at the bus's class.
+      warn: (id, vals) => {
+        const bus = live.current.buses.find((b) => String(b.id) === String(id));
+        return bus && bus.busClass !== vals.busClass ? fareWarn(routeOf(vals), bus.busClass, `bus ${bus.registrationNo} (${bus.busClass})`) : null;
+      },
+    },
     { name: "daysOfWeek", label: "Runs on", type: "days" },
     { name: "effectiveFrom", label: "From date", type: "date" },
     { name: "effectiveTo", label: "Until date", type: "date", nullable: true, hint: "Blank = no end." },
     { name: "isActive", label: "Active", type: "checkbox", checkLabel: "Schedule is in use" },
-  ];
+    ];
+  };
 
   const add = () => {
     builder.reload(); // a terminal added under Locations since this page opened
@@ -312,7 +401,7 @@ export function Schedules() {
     openForm({
       title: `Edit · ${s.routeName} ${s.departureTime.slice(0, 5)}`,
       note: "Changes apply to trips generated from now on. Trips already created keep their bus and time (change them in Trips).",
-      fields: fields(false),
+      fields: fields(false, s.routeId),
       initial: { ...s, departureTime: s.departureTime.slice(0, 5), defaultBusId: s.defaultBusId ?? "", effectiveTo: s.effectiveTo ?? "", effectiveFrom: s.effectiveFrom?.slice(0, 10) ?? "" },
       onSubmit: (b) => act(() => adminApi.updateSchedule(s.id, b), "Schedule saved").then((ok) => (ok && list.reload(), ok)),
     });
@@ -379,9 +468,27 @@ export function Schedules() {
         cols={[
           { key: "routeName", label: "Route", render: (r) => <b>{r.routeName}</b> },
           { key: "departureTime", label: "Departs", render: (r) => r.departureTime.slice(0, 5) },
-          { key: "busClass", label: "Class" },
+          {
+            key: "busClass",
+            label: "Class",
+            render: (r) => (
+              <>
+                {r.busClass}
+                {r.isActive && r.fareMissing > 0 && <><br /><Badge tone="amber">⚠ {r.fareMissing >= r.farePairs ? `no ${r.busClass} fare` : `${r.fareMissing} ${r.busClass} fares missing`}</Badge></>}
+              </>
+            ),
+          },
           { key: "days", label: "Days", render: (r) => (r.daysOfWeek?.length === 7 ? "Daily" : (r.daysOfWeek ?? []).map((d) => DAY[d]).join(" ")) },
-          { key: "defaultBus", label: "Default bus", render: (r) => r.defaultBus ?? <Badge tone="amber">none</Badge> },
+          {
+            key: "defaultBus",
+            label: "Default bus",
+            render: (r) => (
+              <>
+                {r.defaultBus ?? <Badge tone="amber">none</Badge>}
+                {r.isActive && r.busFareMissing > 0 && <><br /><Badge tone="amber">⚠ {r.busFareMissing >= r.farePairs ? `no ${r.defaultBusClass} fare` : `${r.busFareMissing} ${r.defaultBusClass} fares missing`}</Badge></>}
+              </>
+            ),
+          },
           { key: "eff", label: "Runs", render: (r) => `${fmtD(r.effectiveFrom)} → ${r.effectiveTo ? fmtD(r.effectiveTo) : "no end"}` },
           { key: "isActive", label: "Status", render: (r) => <StatusBadge s={r.isActive ? "active" : "inactive"} /> },
           {

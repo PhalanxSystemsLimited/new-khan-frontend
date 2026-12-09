@@ -194,6 +194,8 @@ export function Trips({ me, isAdmin, isManager }) {
     });
   };
   const busLabel = (b) => `${b.registrationNo}${b.fleetNo ? ` (${b.fleetNo})` : ""}`;
+  /** A bus whose class has stop pairs with no fare on this trip's route and day (bus options / trips list). */
+  const fareGap = (b) => (b.fareMissing > 0 ? (b.fareMissing >= b.farePairs ? `no ${b.busClass} fare` : `${b.fareMissing} ${b.busClass} fares missing`) : "");
   const assign = async (t) => {
     if (done(t)) {
       openForm({
@@ -217,7 +219,7 @@ export function Trips({ me, isAdmin, isManager }) {
       .filter((b) => !b.busyTripId || b.id === t.busId)
       .map((b) => ({
         value: b.id,
-        label: `${busLabel(b)}${b.id === t.busId ? (t.busConfirmed === false ? " · planned" : " · current") : ""}${b.busyTripId ? ` · busy on trip ${b.busyTripId}` : ""}`,
+        label: `${busLabel(b)}${b.id === t.busId ? (t.busConfirmed === false ? " · planned" : " · current") : ""}${b.busyTripId ? ` · busy on trip ${b.busyTripId}` : ""}${fareGap(b) ? ` · ⚠ ${fareGap(b)}` : ""}`,
       }));
     const busyCount = choices.filter((b) => b.busyTripId && b.id !== t.busId).length;
     const planned = t.busConfirmed === false;
@@ -230,6 +232,14 @@ export function Trips({ me, isAdmin, isManager }) {
         {
           name: "busId", label: "Bus", type: "select", numeric: true, required: true, options: busOpts,
           hint: busyCount ? `${busyCount} other bus${busyCount === 1 ? " is" : "es are"} on another trip at that time, so not listed.` : undefined,
+          // The chosen bus's class has no fare for some (or all) stops of this route on this day: seats there can't be sold.
+          warn: (id) => {
+            const b = choices.find((x) => String(x.id) === String(id));
+            if (!b?.fareMissing) return null;
+            return b.fareMissing >= b.farePairs
+              ? `Bus ${b.registrationNo} is ${b.busClass} and this route has no ${b.busClass} fare, so none of its seats can be sold. You can still save; then set the ${b.busClass} fares on the Fares page.`
+              : `Bus ${b.registrationNo} is ${b.busClass}: ${b.fareMissing} of ${b.farePairs} stop pairs on this route have no ${b.busClass} fare, so those seats can't be sold. Set them on the Fares page.`;
+          },
         },
         { name: "driverId", label: "Driver", type: "select", numeric: true, nullable: true, options: drivers.filter((d) => d.isActive && !d.licenseExpired).map((d) => ({ value: d.id, label: d.fullName })) },
         { name: "conductorId", label: "Conductor", type: "select", numeric: true, nullable: true, options: conductorOpts, hint: conductorOpts.length ? undefined : "No conductors yet: add them under Fleet & people → Conductors." },
@@ -317,6 +327,9 @@ export function Trips({ me, isAdmin, isManager }) {
                   </>
                 ) : (
                   r.registrationNo
+                )}
+                {r.fareMissing > 0 && !["cancelled", "arrived"].includes(r.status) && (
+                  <><br /><Badge tone="amber">⚠ {fareGap(r)}</Badge></>
                 )}
                 <br />
                 <span className="text-xs text-mute">Driver: {r.driverName ?? "–"}</span>

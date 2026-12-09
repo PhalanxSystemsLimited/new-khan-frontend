@@ -98,6 +98,12 @@ export const adminApi = {
     }),
   deleteRoute: (id) => send("DELETE", `/routes/${id}`),
   fares: (routeId) => get(`/fares${qs({ routeId })}`).then((r) => r.data),
+  /** Routes and classes in use (schedules, upcoming trips) with stop pairs that have no fare. */
+  fareGaps: () => get("/fares/gaps").then((r) => r.data),
+  /** Every active route today: { routeId, pairs, missing: { class: count } }. */
+  fareCoverageAll: () => get("/fares/coverage-all").then((r) => r.data),
+  /** One route on a date: { pairs, missing: { class: [pair] } }. */
+  fareCoverage: (routeId, date) => get(`/fares/coverage${qs({ routeId, date })}`).then((r) => r.data),
   createFare: (b) => send("POST", "/fares", b).then((r) => r.data),
   updateFare: (id, b) => send("PATCH", `/fares/${id}`, b).then((r) => r.data),
   deleteFare: (id) => send("DELETE", `/fares/${id}`),

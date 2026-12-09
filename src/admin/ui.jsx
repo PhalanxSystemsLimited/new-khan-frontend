@@ -480,7 +480,8 @@ export const Select = ({ options, ...p }) => (
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
- * A form described by a field list. Field: { name, label, type, options?, required?, hint?, nullable?, min?, max?, step? }
+ * A form described by a field list. Field: { name, label, type, options?, required?, hint?, nullable?, min?, max?, step?, warn? }
+ * warn(value, values) → a message or null: shown in amber under the field while it applies; it never stops the save.
  * Types: text, textarea, number, select, checkbox, date, time, datetime (Pakistan time), days (1-7 checkboxes), multi (checkbox list),
  *        cnic (35202-1234567-1, stops at 13 digits), phone (Pakistani mobile 0300 1234567, stops at 11 digits).
  * Blank optional fields are left out (or sent as null when nullable). Numbers are sent as numbers.
@@ -589,6 +590,7 @@ export function FormModal({ title, fields, initial = {}, submitLabel = "Save", o
               {input}
               {err?.byField[f.name] && <p role="alert" className="mt-1 text-sm text-red-700">{err.byField[f.name]}</p>}
               {f.hint && <p className="mt-1 text-xs text-mute">{f.hint}</p>}
+              {f.warn?.(v[f.name], v) && <p role="status" className="mt-1.5 rounded-lg border border-amber-500 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900">⚠ {f.warn(v[f.name], v)}</p>}
             </div>
           );
         })}
