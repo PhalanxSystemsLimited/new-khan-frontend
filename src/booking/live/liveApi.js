@@ -55,7 +55,7 @@ async function validToken() {
 
 /** Server error codes the screens react to themselves (sign-in form, phone code box, counter refund). */
 const PASS_THROUGH = [
-  "EMAIL_NOT_CONFIRMED", "ACCOUNT_EXISTS", "CNIC_REQUIRED", "PHONE_NOT_VERIFIED", "CODE_WRONG", "CODE_EXPIRED",
+  "EMAIL_NOT_CONFIRMED", "ACCOUNT_EXISTS", "NO_ACCOUNT", "WRONG_PASSWORD", "ALREADY_VERIFIED", "CNIC_REQUIRED", "PHONE_NOT_VERIFIED", "CODE_WRONG", "CODE_EXPIRED",
   "TOO_MANY_CODES", "SMS_FAILED", "SMS_UNAVAILABLE", "MANAGER_APPROVAL_REQUIRED", "IDENTITY_MISMATCH",
   "NEAR_DEPARTURE", // "Add extra departure": another departure on the route is close; asked before adding
   // Why a reservation was refused, so the seats page can say it instead of a general "could not reserve".

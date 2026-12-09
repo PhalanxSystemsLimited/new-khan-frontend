@@ -30,9 +30,27 @@ const T = {
   },
   sendReset: { en: "Send reset link", ur: "ری سیٹ لنک بھیجیں" },
   resetSent: {
-    en: "If an account exists for this email, a reset link is on its way. Check your inbox and spam folder.",
-    ur: "اگر اس ای میل کا اکاؤنٹ موجود ہے تو ری سیٹ لنک بھیج دیا گیا ہے۔ اپنا اِن باکس اور اسپام فولڈر دیکھیں۔",
+    en: "A reset link has been sent to this email. Check your inbox and spam folder.",
+    ur: "اس ای میل پر ری سیٹ لنک بھیج دیا گیا ہے۔ اپنا اِن باکس اور اسپام فولڈر دیکھیں۔",
   },
+  // The email has no account (the server says so plainly): one message per action, with a Create account button.
+  noAccount_signin: {
+    en: "There's no account with this email. Create an account first.",
+    ur: "اس ای میل سے کوئی اکاؤنٹ نہیں بنا۔ پہلے اکاؤنٹ بنائیں۔",
+  },
+  noAccount_verify: {
+    en: "The verification email can't be sent: there's no account with this email. Create an account first.",
+    ur: "تصدیقی ای میل نہیں بھیجی جا سکتی: اس ای میل سے کوئی اکاؤنٹ نہیں بنا۔ پہلے اکاؤنٹ بنائیں۔",
+  },
+  noAccount_reset: {
+    en: "The reset link can't be sent: there's no account with this email. Create an account first.",
+    ur: "ری سیٹ لنک نہیں بھیجا جا سکتا: اس ای میل سے کوئی اکاؤنٹ نہیں بنا۔ پہلے اکاؤنٹ بنائیں۔",
+  },
+  wrongPassword: {
+    en: "The password is wrong. Try again, or use \"Forgot password?\".",
+    ur: "پاس ورڈ غلط ہے۔ دوبارہ کوشش کریں، یا \"پاس ورڈ بھول گئے؟\" استعمال کریں۔",
+  },
+  alreadyVerified: { en: "This email is already verified. Just sign in.", ur: "یہ ای میل پہلے ہی تصدیق شدہ ہے۔ بس سائن ان کریں۔" },
   verifyNow: { en: "Verify now", ur: "ابھی تصدیق کریں" },
   noVerifyMail: { en: "Didn't get the verification email?", ur: "تصدیقی ای میل نہیں ملی؟" },
   emailFirst: { en: "Type your email above first.", ur: "پہلے اوپر اپنی ای میل لکھیں۔" },
@@ -80,23 +98,29 @@ export function AuthDialog({ lang, open, onClose, onSuccess }) {
     setF((x) => ({ ...x, cnic: [d.slice(0, 5), d.slice(5, 12), d.slice(12)].filter(Boolean).join("-") }));
   };
 
-  async function run(fn) {
+  /** action: "signin" | "verify" | "reset", for the no-account message. */
+  async function run(fn, action = "signin") {
     setBusy(true);
     setMsg({ kind: "", text: "" });
     try {
       await fn();
     } catch (e) {
-      // Account exists but its email is not verified: offer to send the link again.
-      const verify = e.code === "EMAIL_NOT_CONFIRMED" || e.code === "ACCOUNT_EXISTS";
-      if (e.code === "ACCOUNT_EXISTS") setMode("signin");
-      setMsg({ kind: "error", text: e.message, verify });
+      if (e.code === "NO_ACCOUNT") setMsg({ kind: "error", text: t(`noAccount_${action}`), create: true });
+      else if (e.code === "WRONG_PASSWORD") setMsg({ kind: "error", text: t("wrongPassword") });
+      else if (e.code === "ALREADY_VERIFIED") setMsg({ kind: "ok", text: t("alreadyVerified") });
+      else {
+        // Account exists but its email is not verified: offer to send the link again.
+        const verify = e.code === "EMAIL_NOT_CONFIRMED" || e.code === "ACCOUNT_EXISTS";
+        if (e.code === "ACCOUNT_EXISTS") setMode("signin");
+        setMsg({ kind: "error", text: e.message, verify });
+      }
     }
     setBusy(false);
   }
 
   function resendVerification() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return setMsg({ kind: "error", text: t("emailFirst") });
-    return run(async () => { await apiResendConfirmation(f.email.trim()); setMsg({ kind: "ok", text: t("verifySent") }); });
+    return run(async () => { await apiResendConfirmation(f.email.trim()); setMsg({ kind: "ok", text: t("verifySent") }); }, "verify");
   }
 
   const done = () => {
@@ -108,7 +132,7 @@ export function AuthDialog({ lang, open, onClose, onSuccess }) {
   function submit(e) {
     e.preventDefault();
     if (mode === "signin") return run(async () => { await apiLogin(f.email.trim(), f.password); done(); });
-    if (mode === "forgot") return run(async () => { await apiForgotPassword(f.email.trim()); setMsg({ kind: "ok", text: t("resetSent") }); });
+    if (mode === "forgot") return run(async () => { await apiForgotPassword(f.email.trim()); setMsg({ kind: "ok", text: t("resetSent") }); }, "reset");
     if (mode === "signup") {
       if (phoneMessage(f.phone, { required: true })) return badField("au-phone");
       // Optional: checked only when something is typed.
@@ -209,6 +233,12 @@ export function AuthDialog({ lang, open, onClose, onSuccess }) {
             {msg.text}
           </p>
         )}
+        {/* No account with this email: straight to Create account, the email kept. */}
+        {msg.create && (
+          <button type="button" className="btn btn-ghost mt-3 w-full" onClick={() => { setMode("signup"); setMsg({ kind: "", text: "" }); }}>
+            {t("signup")}
+          </button>
+        )}
         {msg.verify && (
           <button type="button" disabled={busy} className="btn btn-ghost mt-3 w-full disabled:opacity-50" onClick={resendVerification}>
             {t("verifyNow")}
@@ -218,7 +248,7 @@ export function AuthDialog({ lang, open, onClose, onSuccess }) {
         <button type="submit" disabled={busy} className="btn btn-gold mt-5 w-full disabled:opacity-50">
           {busy ? t("working") : mode === "otp" ? t(codeSent ? "verify" : "sendCode") : mode === "forgot" ? t("sendReset") : t(mode)}
         </button>
-        {mode === "signin" && !msg.verify && (
+        {mode === "signin" && !msg.verify && !msg.create && (
           <p className="mt-3 text-center text-sm">
             {t("noVerifyMail")}{" "}
             <button type="button" disabled={busy} className="font-semibold underline" onClick={resendVerification}>
