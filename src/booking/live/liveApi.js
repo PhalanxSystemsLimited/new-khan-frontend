@@ -19,6 +19,8 @@ export const hasDirectBus = () => true;
 /* ------------------------------------------------------------------ HTTP */
 
 let refreshing = null;
+/** Why the last refresh gave no token while the session was kept: "network" (no answer) or "busy" (try again). */
+let refreshTrouble = null;
 async function refreshToken() {
   const s = getSession();
   if (!s?.refreshToken) return null;
@@ -28,18 +30,28 @@ async function refreshToken() {
     body: JSON.stringify({ refreshToken: s.refreshToken }),
   })
     .then(async (r) => {
-      if (!r.ok) {
+      if (r.status === 400 || r.status === 401) {
         // The server refused the refresh token (expired, signed out elsewhere): the session really is over.
         clearSession();
         return null;
       }
+      if (!r.ok) {
+        // Busy (the sign-in service, or too many tries from this connection): NOT a reason to sign the person
+        // out. The session is kept and the request that needed it says "busy, try again".
+        refreshTrouble = "busy";
+        return null;
+      }
       const data = await r.json();
+      refreshTrouble = null;
       setSession(data);
       return data.accessToken;
     })
     // The network dropped: NOT a reason to sign the person out (a half-filled counter sale was lost this way).
     // The session is kept; the request that needed it fails with "could not reach the server" and can be retried.
-    .catch(() => null)
+    .catch(() => {
+      refreshTrouble = "network";
+      return null;
+    })
     .finally(() => {
       refreshing = null;
     });
@@ -49,13 +61,19 @@ async function refreshToken() {
 async function validToken() {
   const s = getSession();
   if (!s) return null;
-  if (s.expiresAt && s.expiresAt * 1000 - Date.now() < 60_000) return refreshToken();
+  if (s.expiresAt && s.expiresAt * 1000 - Date.now() < 60_000) {
+    const fresh = await refreshToken();
+    if (fresh) return fresh;
+    // Renewing failed (busy, no network) but the token still has a few seconds: use it rather than fail.
+    const still = getSession();
+    return still && still.expiresAt * 1000 > Date.now() + 5_000 ? still.accessToken : null;
+  }
   return s.accessToken;
 }
 
 /** Server error codes the screens react to themselves (sign-in form, phone code box, counter refund). */
 const PASS_THROUGH = [
-  "EMAIL_NOT_CONFIRMED", "ACCOUNT_EXISTS", "NO_ACCOUNT", "WRONG_PASSWORD", "ALREADY_VERIFIED", "CNIC_REQUIRED", "PHONE_NOT_VERIFIED", "CODE_WRONG", "CODE_EXPIRED",
+  "EMAIL_NOT_CONFIRMED", "ACCOUNT_EXISTS", "NO_ACCOUNT", "WRONG_PASSWORD", "ALREADY_VERIFIED", "AUTH_BUSY", "CNIC_REQUIRED", "PHONE_NOT_VERIFIED", "CODE_WRONG", "CODE_EXPIRED",
   "TOO_MANY_CODES", "SMS_FAILED", "SMS_UNAVAILABLE", "MANAGER_APPROVAL_REQUIRED", "IDENTITY_MISMATCH",
   "NEAR_DEPARTURE", // "Add extra departure": another departure on the route is close; asked before adding
   // Why a reservation was refused, so the seats page can say it instead of a general "could not reserve".
@@ -107,6 +125,13 @@ async function send(path, { method = "GET", body, auth = false, headers = {} } =
   let token = null;
   if (auth) {
     token = await validToken();
+    if (!token && getSession()) {
+      // Still signed in, but the token could not be renewed just now: say why, keep the person signed in.
+      if (refreshTrouble === "network") {
+        throw Object.assign(new ApiError("INVALID_STATE", "Could not reach the booking server. Check your connection and try again."), { network: true });
+      }
+      throw new ApiError("RETRY", "The system is busy, please try again in a moment.");
+    }
     if (!token) throw new ApiError("AUTH_REQUIRED", "Please sign in.");
   }
   let res;

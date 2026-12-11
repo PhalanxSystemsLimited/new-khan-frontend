@@ -167,7 +167,8 @@ function Gate({ children }) {
         setMe(m);
       },
       (e) => {
-        setLimited(e?.code === "RATE_LIMITED");
+        // "rate" = too many requests from this connection; "busy" = the system (or the connection) is busy for a moment.
+        setLimited(e?.code === "RATE_LIMITED" ? "rate" : passing(e) ? "busy" : false);
         // A screen that is already open stays open (a counter sale half typed is not thrown away); the next request retries.
         setMeState((m) => (m && passing(e) ? m : (saveMe(null), null)));
       },
@@ -214,8 +215,10 @@ function Gate({ children }) {
   const tryAgain = <Btn kind="primary" onClick={() => { setMeState(undefined); check(); }}>Try again</Btn>;
   if (!me && limited)
     return box(
-      "Too many requests",
-      "Too many requests from this connection. Wait a minute, then press Try again. Your account is fine.",
+      limited === "rate" ? "Too many requests" : "The system is busy",
+      limited === "rate"
+        ? "Too many requests from this connection. Wait a minute, then press Try again. Your account is fine."
+        : "Your account could not be checked just now (the system is busy or the connection dropped). Wait a moment, then press Try again. Your account is fine.",
       <>
         {tryAgain}
         <Btn onClick={() => signOut()}>Sign out</Btn>

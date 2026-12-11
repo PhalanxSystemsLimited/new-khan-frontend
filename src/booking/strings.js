@@ -72,7 +72,7 @@ export const bk = {
 
   // seats + passengers
   seatsTitle: { en: "Seats and passengers", ur: "سیٹیں اور مسافر" },
-  chooseSeats: { en: "Choose {n} seat(s)", ur: "سیٹیں منتخب کریں ({n})" },
+  chooseSeats: { en: "Choose {seatsN}", ur: "{seatsN} منتخب کریں" },
   seatsPicked: { en: "{x} of {n} selected", ur: "{n} میں سے {x} منتخب" },
   legend: { en: "Seat key", ur: "سیٹ کی علامات" },
   available: { en: "Available", ur: "دستیاب" },
@@ -104,12 +104,12 @@ export const bk = {
   },
   seatBlockedMixed: { en: "Seat {seat} is between a male and a female passenger, so it cannot be chosen.", ur: "سیٹ {seat} ایک مرد اور ایک خاتون مسافر کے درمیان ہے، اس لیے اسے منتخب نہیں کیا جا سکتا۔" },
   seatLimit: {
-    en: "You have already chosen {n} seat(s). To change one, tap it until it is free, then pick another.",
-    ur: "آپ {n} سیٹیں منتخب کر چکے ہیں۔ سیٹ بدلنے کے لیے اپنی سیٹ پر اتنی بار ٹیپ کریں کہ وہ خالی ہو جائے، پھر دوسری سیٹ چنیں۔",
+    en: "You have already chosen {seatsN}. To change one, tap it until it is free, then pick another.",
+    ur: "آپ {seatsN} منتخب کر چکے ہیں۔ سیٹ بدلنے کے لیے اپنی سیٹ پر اتنی بار ٹیپ کریں کہ وہ خالی ہو جائے، پھر دوسری سیٹ چنیں۔",
   },
   errLegGenders: {
-    en: "On {leg}, choose {f} seat(s) for female and {m} for male passengers, the same as on the first bus.",
-    ur: "{leg} پر بھی پہلی بس کی طرح {f} سیٹیں خواتین اور {m} سیٹیں مرد مسافروں کے لیے منتخب کریں۔",
+    en: "On {leg}, choose seats the same way as on the first bus: {f} for female and {m} for male passengers.",
+    ur: "{leg} پر بھی پہلی بس کی طرح سیٹیں منتخب کریں: {f} خواتین اور {m} مرد مسافروں کے لیے۔",
   },
   seatGenderConflict: {
     en: "Someone just booked the seat next to one of yours, and a male and a female passenger from different bookings cannot sit side by side. Please choose again.",
@@ -147,7 +147,8 @@ export const bk = {
   reserve: { en: "Reserve seats", ur: "سیٹیں محفوظ کریں" },
   reserving: { en: "Reserving…", ur: "سیٹیں محفوظ کی جا رہی ہیں…" },
   reserveNote: { en: "Reserving holds your seats for 3 hours. You pay on the next screens.", ur: "محفوظ کرنے پر سیٹیں 3 گھنٹے تک آپ کے لیے رکی رہیں گی۔ ادائیگی اگلے مرحلے میں ہو گی۔" },
-  errSeats: { en: "Choose {n} seat(s) for {leg}.", ur: "{leg} کے لیے سیٹیں منتخب کریں ({n})۔" },
+  errSeats: { en: "Choose {seatsN} for {leg}.", ur: "{leg} کے لیے {seatsN} منتخب کریں۔" },
+  seatsToChoose: { en: "{seatsN} still to choose", ur: "ابھی {seatsN} منتخب کرنا باقی ہے" },
   errName: { en: "Enter the passenger's full name.", ur: "مسافر کا پورا نام لکھیں۔" },
   errPhone: { en: "Enter a Pakistani mobile number, for example 0311 1007555.", ur: "پاکستانی موبائل نمبر لکھیں، مثلاً 0311 1007555۔" },
   errEmail: { en: "Enter a valid email, for example name@example.com.", ur: "درست ای میل لکھیں، مثلاً name@example.com۔" },
@@ -330,7 +331,12 @@ export const bk = {
   enterRefToOpen: { en: "Type its reference above to open it", ur: "کھولنے کے لیے اوپر اس کا ریفرنس لکھیں" },
 };
 
+/** "1 seat" / "2 seats", "1 سیٹ" / "2 سیٹیں". */
+export const seatsN = (n, lang) => (lang === "ur" ? `${n} ${n === 1 ? "سیٹ" : "سیٹیں"}` : `${n} ${n === 1 ? "seat" : "seats"}`);
+
+/** A string in the page's language. {seatsN} is filled in from {n}: "1 seat", "2 seats". */
 export function bt(key, lang, vars = {}) {
   const s = bk[key]?.[lang] ?? key;
-  return s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? `{${k}}`));
+  const all = typeof vars.n === "number" ? { seatsN: seatsN(vars.n, lang), ...vars } : vars;
+  return s.replace(/\{(\w+)\}/g, (_, k) => String(all[k] ?? `{${k}}`));
 }

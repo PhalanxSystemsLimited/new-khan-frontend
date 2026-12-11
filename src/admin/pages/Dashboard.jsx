@@ -277,13 +277,14 @@ export function Dashboard() {
 
             <Section title={`Departures ${isToday ? "today" : "on this day"}`} actions={<Link to="/admin/trips" className="btn btn-ghost !min-h-9 !px-3 !py-1 text-sm">Open trips</Link>}>
               <Table
+                cardsOnPhone
                 loading={trips.loading}
                 rows={trips.data}
                 empty="No departures on this day. Generate trips from Schedules & trips."
                 cols={[
                   { key: "t", label: "Departs", render: (r) => fmtT(r.departureAt) },
                   { key: "routeName", label: "Route" },
-                  { key: "registrationNo", label: "Bus", render: (r) => (r.busConfirmed === false ? <><Badge tone="amber">to confirm</Badge> <span className="text-xs text-mute">planned {r.registrationNo}</span></> : r.registrationNo) },
+                  { key: "registrationNo", label: "Bus", render: (r) => (r.busConfirmed === false ? <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1"><Badge tone="amber">to confirm</Badge> <span className="text-xs text-mute">planned {r.registrationNo}</span></span> : r.registrationNo) },
                   { key: "seatsTaken", label: "Seats taken" },
                   {
                     key: "status",

@@ -50,6 +50,10 @@ const T = {
     en: "The password is wrong. Try again, or use \"Forgot password?\".",
     ur: "پاس ورڈ غلط ہے۔ دوبارہ کوشش کریں، یا \"پاس ورڈ بھول گئے؟\" استعمال کریں۔",
   },
+  authBusy: {
+    en: "Too many people are signing in right now. Please wait a minute and try again.",
+    ur: "اس وقت بہت سے لوگ سائن ان کر رہے ہیں۔ ایک منٹ انتظار کریں اور دوبارہ کوشش کریں۔",
+  },
   alreadyVerified: { en: "This email is already verified. Just sign in.", ur: "یہ ای میل پہلے ہی تصدیق شدہ ہے۔ بس سائن ان کریں۔" },
   verifyNow: { en: "Verify now", ur: "ابھی تصدیق کریں" },
   noVerifyMail: { en: "Didn't get the verification email?", ur: "تصدیقی ای میل نہیں ملی؟" },
@@ -108,6 +112,7 @@ export function AuthDialog({ lang, open, onClose, onSuccess }) {
       if (e.code === "NO_ACCOUNT") setMsg({ kind: "error", text: t(`noAccount_${action}`), create: true });
       else if (e.code === "WRONG_PASSWORD") setMsg({ kind: "error", text: t("wrongPassword") });
       else if (e.code === "ALREADY_VERIFIED") setMsg({ kind: "ok", text: t("alreadyVerified") });
+      else if (e.code === "AUTH_BUSY") setMsg({ kind: "error", text: t("authBusy") });
       else {
         // Account exists but its email is not verified: offer to send the link again.
         const verify = e.code === "EMAIL_NOT_CONFIRMED" || e.code === "ACCOUNT_EXISTS";

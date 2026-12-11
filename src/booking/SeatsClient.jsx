@@ -15,7 +15,7 @@ import { bookUrl } from "./hooks";
 import { SeatMap } from "./SeatMap";
 import { allowedGenders } from "./seatRules";
 import { isStaffRole, refreshMe, useMe } from "./useRole";
-import { bt } from "./strings";
+import { bt, seatsN } from "./strings";
 import { fmtDate, fmtTime, pkr } from "./time";
 
 /* ---- client-side validation (helps the customer; the backend re-validates everything) ---- */
@@ -57,6 +57,9 @@ export function SeatsClient({ lang }) {
   const [loadErr, setLoadErr] = useState("");
   const [pass, setPass] = useState(() => Array.from({ length: pax }, () => ({ name: "", phone: "" })));
   const [notices, setNotices] = useState({});
+  // A seat this customer had picked was taken by someone else (and they have not picked another since): "Reserve"
+  // then says so, instead of "please fix the highlighted fields".
+  const goneRef = useRef(false);
   const [email, setEmail] = useState("");
   // Booking holder's CNIC: filled in from the account; staff type the walk-in customer's.
   const me = useMe();
@@ -105,11 +108,25 @@ export function SeatsClient({ lang }) {
         const s = p && seats.find((x) => x.id === p.id);
         return s?.status === "available" && allowedGenders(s, seats).includes(p.gender) ? p : null;
       };
+      // Picks that were dropped (someone else took the seat): named in a note on their bus, replacing any older
+      // note about that seat (such as "only a male passenger can sit here").
+      const gone = {};
+      (legsRef.current ?? []).forEach((l, i) => {
+        for (const p of l.picked) if (p && res[i] && !keep(res[i].seats, p)) (gone[i] ??= []).push(l.seats.find((x) => x.id === p.id)?.label ?? p.id);
+      });
       setLegs((prev) => res.map((r, i) => ({ ...r, picked: (prev?.[i]?.picked ?? emptySlots(pax)).map((p) => keep(r.seats, p)) })));
+      if (Object.keys(gone).length) {
+        goneRef.current = true;
+        setNotices((old) => {
+          const out = { ...old };
+          for (const i of Object.keys(gone)) out[i] = gone[i].map((seat) => bt("seatJustGone", lang, { seat })).join(" ");
+          return out;
+        });
+      }
     } catch (e) {
       setLoadErr(e.message);
     }
-  }, [outKey, retKey, pax]);
+  }, [outKey, retKey, pax, lang]);
   useEffect(() => {
     load();
   }, [load]);
@@ -157,6 +174,7 @@ export function SeatsClient({ lang }) {
     setLegs((prev) => (prev === base ? next : prev && prev.length === fresh.length ? apply(prev, null) : prev));
     const legsGone = Object.keys(gone);
     if (legsGone.length) {
+      goneRef.current = true;
       setNotices((old) => {
         const out = { ...old };
         for (const i of legsGone) out[i] = gone[i].map((seat) => bt("seatJustGone", lang, { seat })).join(" ");
@@ -202,6 +220,7 @@ export function SeatsClient({ lang }) {
     if (current === null && next === null) return say("seatBlockedMixed"); // a man on one side, a woman on the other
     if (current === null && slot < 0 && !l.picked.includes(null)) return say("seatLimit");
 
+    goneRef.current = false;
     setLegs((ls) =>
       ls.map((x, i) => {
         if (i !== leg) return x;
@@ -259,6 +278,8 @@ export function SeatsClient({ lang }) {
         return "";
       })
     : [];
+  // The most seats still missing on any bus (0 once every passenger has a seat on every bus).
+  const seatsToChoose = legs ? Math.max(0, ...legs.map((l) => pax - picksOf(l.picked).length)) : 0;
   const anyError = seatErrors.some(Boolean) || pass.some((_, i) => shown(i) && FIELDS.some((f) => errFor(i, f))) || !!emailErr || !!holderCnicErr;
 
   /** "Apply": the server works out the discount for these seats on the first bus; nothing is reserved yet. */
@@ -294,7 +315,9 @@ export function SeatsClient({ lang }) {
     setSubmitted(true);
     setBanner("");
     if (anyError || !legs) {
-      setBanner(bt("fixErrors", lang));
+      // Only a seat is missing because someone else took it: say that, not "fix the highlighted fields".
+      const onlySeatsGone = goneRef.current && seatErrors.some(Boolean) && !pass.some((_, i) => shown(i) && FIELDS.some((f) => errFor(i, f))) && !emailErr && !holderCnicErr;
+      setBanner(bt(onlySeatsGone ? "seatTaken" : "fixErrors", lang));
       summaryRef.current?.focus();
       return;
     }
@@ -564,14 +587,19 @@ export function SeatsClient({ lang }) {
         <div className="container-nk">
           <p className="truncate text-xs text-mute sm:whitespace-normal">{bt(IS_LIVE ? "reserveNoteLive" : "reserveNote", lang)}</p>
           <div className="mt-1.5 flex items-center justify-between gap-3">
-            <p className="ltr whitespace-nowrap text-lg font-bold text-black sm:text-xl">
-              <span className="nk-total-k">
-                {bt("total", lang)}
-                <span className="md:hidden"> · {pax} {lang === "ur" ? "سیٹیں" : pax === 1 ? "seat" : "seats"}</span>
-              </span>{" "}
-              {discount > 0 && <s className="me-2 text-sm font-normal text-mute">{pkr(total)}</s>}
-              {pkr(toPay)}<sup>{star}</sup>
-            </p>
+            {seatsToChoose > 0 ? (
+              // Seats still to choose (none yet, or one was taken by someone else): say so instead of a total.
+              <p className="text-sm font-bold text-black sm:text-base">{bt("seatsToChoose", lang, { n: seatsToChoose })}</p>
+            ) : (
+              <p className="ltr whitespace-nowrap text-lg font-bold text-black sm:text-xl">
+                <span className="nk-total-k">
+                  {bt("total", lang)}
+                  <span className="md:hidden"> · {seatsN(pax, lang)}</span>
+                </span>{" "}
+                {discount > 0 && <s className="me-2 text-sm font-normal text-mute">{pkr(total)}</s>}
+                {pkr(toPay)}<sup>{star}</sup>
+              </p>
+            )}
             {/* Always clickable: validation happens on click and moves focus to the message */}
             <button type="button" onClick={reserve} disabled={busy} aria-busy={busy} className="btn btn-gold btn-shine shrink-0 whitespace-nowrap disabled:opacity-60">{busy ? bt("reserving", lang) : bt("reserve", lang)}</button>
           </div>

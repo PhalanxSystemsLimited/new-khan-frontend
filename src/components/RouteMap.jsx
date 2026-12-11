@@ -121,6 +121,25 @@ function Badge({ r, size }) {
   );
 }
 
+/**
+ * The town a tap meant: the one whose dot is nearest the finger, among all town buttons (their tap circles overlap
+ * where towns are close together, so the button on top is not always the right one). Keyboard: the focused town.
+ */
+function nearestTown(e, k) {
+  if (!e.detail) return k; // Enter / Space: no pointer position
+  let best = k;
+  let bestD = Infinity;
+  for (const b of e.currentTarget.parentElement.querySelectorAll("[data-town]")) {
+    const r = b.getBoundingClientRect();
+    const d = (r.left + r.width / 2 - e.clientX) ** 2 + (r.top + r.height / 2 - e.clientY) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = b.dataset.town;
+    }
+  }
+  return best;
+}
+
 /** Glass card behind every panel in the section. */
 const glass = "border border-white/10 bg-white/[0.04] backdrop-blur-sm";
 
@@ -431,7 +450,8 @@ export function RouteMap({ lang }) {
               </g>
             </svg>
 
-            {/* Town buttons, kept over their dots through the zoom */}
+            {/* Town buttons, kept over their dots through the zoom. Towns close together (around Mianwali) have
+                overlapping tap circles: a tap opens the town whose dot is nearest the finger (nearestTown). */}
             <div
               className="pointer-events-none absolute inset-0"
               style={{
@@ -444,7 +464,8 @@ export function RouteMap({ lang }) {
                 <button
                   key={k}
                   type="button"
-                  onClick={() => openTown(k)}
+                  data-town={k}
+                  onClick={(e) => openTown(nearestTown(e, k))}
                   aria-label={`${s.name[lang]}, ${stopKindLabel[s.kind][lang]}`}
                   aria-expanded={pop === k}
                   className={`rmap-town pointer-events-auto absolute h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full transition-shadow hover:shadow-[0_0_0_5px_rgba(255,255,255,0.18)] focus-visible:shadow-[0_0_0_3px_#dfe4e9] focus-visible:outline-none ${pop === k ? "shadow-[0_0_0_5px_rgba(255,255,255,0.28)]" : ""} ${!explored && !selRoute && isMajor(s) ? "rmap-town-hint" : ""}`}
@@ -454,9 +475,10 @@ export function RouteMap({ lang }) {
             </div>
           </div>
 
-          {/* The map's main action, said plainly until the first town is opened */}
+          {/* The map's main action, said plainly until the first town is opened. Phones: at the bottom, where the
+              map is empty (at the top it covered Mianwali and Kamar Mushani, in Urdu especially). */}
           {!explored && !selRoute && (
-            <p className={`pointer-events-none absolute right-3 top-3 z-[5] flex items-center gap-2 whitespace-nowrap rounded-full py-1 pe-4 ps-1.5 text-white sm:right-20 sm:top-4 ${glass} bg-[#1b1f24]/80`}>
+            <p className={`pointer-events-none absolute bottom-3 right-3 z-[5] flex items-center gap-2 whitespace-nowrap rounded-full py-1 pe-4 ps-1.5 text-white sm:bottom-auto sm:right-20 sm:top-4 ${glass} bg-[#1b1f24]/80`}>
               <span aria-hidden className="relative flex h-7 w-7 items-center justify-center">
                 <span className="absolute inset-0 animate-ping rounded-full bg-white/25 motion-reduce:hidden" />
                 <span className="relative h-3.5 w-3.5 rounded-full border-[2.5px] border-white bg-[#121417]" />

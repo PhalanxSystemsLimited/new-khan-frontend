@@ -106,18 +106,18 @@ export function SeatMap({ seats, chosen, max, onCycle, notice, lang, legLabel })
                 const gap = c === aisle + 1 ? "ms-6" : "";
                 if (s?.kind === "driver")
                   return (
-                    <span key={c} role="img" aria-label={bt("driverSeat", lang)} title={bt("driverSeat", lang)} className={`flex h-11 w-11 items-center justify-center rounded-lg border-2 border-dashed border-neutral-400 text-neutral-500 ${gap}`}>
+                    <span key={`c${c}`} role="img" aria-label={bt("driverSeat", lang)} title={bt("driverSeat", lang)} className={`flex h-11 w-11 items-center justify-center rounded-lg border-2 border-dashed border-neutral-400 text-neutral-500 ${gap}`}>
                       <SteeringIcon />
                     </span>
                   );
-                if (!s || s.status === "blocked") return <span key={c} aria-hidden className={`h-11 w-11 ${gap}`} />;
+                if (!s || s.status === "blocked") return <span key={`c${c}`} aria-hidden className={`h-11 w-11 ${gap}`} />;
                 const mine = chosen.get(s.id);
                 const disabled = s.status !== "available" && !mine;
                 const shown = mine ?? (s.status !== "available" ? s.gender : null);
                 const name = s.label ?? s.id;
                 const [cls, stateKey] = look(s);
                 return (
-                  <span key={s.id} className={gap}>
+                  <span key={`s${s.id}`} className={gap}>
                     <button
                       ref={(el) => (refs.current[s.id] = el)}
                       type="button"
