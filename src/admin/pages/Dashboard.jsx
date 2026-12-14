@@ -217,6 +217,8 @@ export function Dashboard() {
   const ranked = useMemo(() => [...terminals].sort((a, b) => b.takings - a.takings || a.city.localeCompare(b.city)), [terminals]);
   const s = sum.data;
   const isToday = day === pkDate();
+  // A day ahead: buses and passengers show the bookings so far; the money and sales cards count sales made ON that day.
+  const isFuture = day > pkDate();
   // Replays the rise-in when the terminal or the day changes.
   const viewKey = `${terminalId}|${day}`;
 
@@ -230,12 +232,18 @@ export function Dashboard() {
         </div>
         <div>
           <Label htmlFor="db-d">Date</Label>
-          <Input id="db-d" type="date" value={day} max={pkDate()} onChange={(e) => setDate(e.target.value || pkDate())} />
+          <Input id="db-d" type="date" value={day} max={pkDate(90)} onChange={(e) => setDate(e.target.value || pkDate())} />
         </div>
         <Btn onClick={() => setDate(pkDate())} aria-pressed={isToday}>Today</Btn>
         <Btn onClick={() => setDate(pkDate(-1))} aria-pressed={day === pkDate(-1)}>Yesterday</Btn>
+        <Btn onClick={() => setDate(pkDate(1))} aria-pressed={day === pkDate(1)}>Tomorrow</Btn>
         <Btn onClick={reloadAll}>Refresh</Btn>
       </Filters>
+      {isFuture && (
+        <p role="note" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          A day ahead: the buses and passengers below show the bookings so far. Money and sales cards count sales made on that day, so they stay at 0 until then.
+        </p>
+      )}
       <ErrorNote err={report.err || sum.err || trips.err || refunds.err} onRetry={reloadAll} />
 
       <div key={viewKey}>
