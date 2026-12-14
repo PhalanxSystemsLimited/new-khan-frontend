@@ -6,7 +6,8 @@
  *     read these without running JavaScript; in the browser the live app is drawn in their place (src/main.jsx).
  *  2. Writes dist/404.html (status 404, noindex) and dist/sitemap.xml.
  * Private pages (booking steps, account, /admin, /r, /t) are not pre-rendered: they stay on the app shell
- * (dist/index.html). A failure stops the build, so a broken page is caught before it is deployed.
+ * (dist/index.html, also saved as dist/app-shell.html: vercel.json sends those addresses there, because with
+ * "cleanUrls" a rewrite to /index.html is turned into a redirect and Vercel answered them with the 404 page). A failure stops the build, so a broken page is caught before it is deployed.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -47,6 +48,7 @@ if (apiOrigin) preloads.unshift(`<link rel="preconnect" href="${apiOrigin}" cros
 const shell = fs.readFileSync(path.join(dist, "index.html"), "utf8");
 const template = shell.includes('rel="preload"') ? shell : shell.replace("</head>", () => `  ${preloads.join("\n    ")}\n  </head>`);
 fs.writeFileSync(path.join(dist, "index.html"), template);
+fs.writeFileSync(path.join(dist, "app-shell.html"), template);
 for (const mark of [/<html lang="en" dir="ltr">/, /<title>[\s\S]*?<\/title>/, /<meta\s+name="description"\s+content="[^"]*"\s*\/>/, /<div id="root"><\/div>/]) {
   if (!mark.test(template)) throw new Error(`postbuild: dist/index.html no longer matches ${mark}; update scripts/postbuild.mjs`);
 }

@@ -15,9 +15,9 @@
     }
   ],
   "rewrites": [
-    { "source": "/(admin|r|t|auth)(/.*)?", "destination": "/index.html" },
-    { "source": "/(en|ur)/(book|account|auth)(/.*)?", "destination": "/index.html" },
-    { "source": "/(en|ur)/routes/(.+)", "destination": "/index.html" }
+    { "source": "/(admin|r|t|auth)(/.*)?", "destination": "/app-shell" },
+    { "source": "/(en|ur)/(book|account|auth)(/.*)?", "destination": "/app-shell" },
+    { "source": "/(en|ur)/routes/(.+)", "destination": "/app-shell" }
   ],
   "headers": [
     {
@@ -35,6 +35,10 @@
     {
       "source": "/index.html",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/app-shell(.html)?",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }, { "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
       "source": "/(admin|r|t|auth)(/.*)?",
