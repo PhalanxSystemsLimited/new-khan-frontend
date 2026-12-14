@@ -751,8 +751,7 @@ html[lang="ur"] .pk-ptrack h3 { font: 700 19px/1.9 var(--font-urdu), serif; }
 .pk-ptrack[data-stage="1"] li:nth-of-type(-n+1) .pk-pdot,
 .pk-ptrack[data-stage="2"] li:nth-of-type(-n+2) .pk-pdot,
 .pk-ptrack[data-stage="3"] li .pk-pdot { background: var(--pk-ink); color: #fff; }
-.pk-ptrack.sp-on li { transition: opacity .4s; opacity: .45; }
-.pk-ptrack[data-stage="1"] li:nth-of-type(-n+1), .pk-ptrack[data-stage="2"] li:nth-of-type(-n+2), .pk-ptrack[data-stage="3"] li { opacity: 1; }
+/* Stops the parcel hasn't reached yet keep full-strength text (readable contrast); only their dot stays white. */
 .pk-pbox { position: absolute; z-index: 2; inset-inline-start: 5px; top: 0; width: 28px; height: 28px; border-radius: 6px; border: 2px solid var(--pk-ink); background: #e2c28c; color: var(--pk-ink); display: none; align-items: center; justify-content: center; box-shadow: 2px 2px 0 var(--pk-ink); }
 .pk-ptrack.sp-on .pk-pbox { display: inline-flex; top: calc(var(--p, 0) * (100% - 36px) + 4px); transform: rotate(calc(var(--p, 0) * 8deg - 4deg)); }
 
@@ -783,9 +782,10 @@ html[lang="ur"] .pk-slip-grid dt { letter-spacing: 0; font-size: 12px; }
 html[lang="ur"] .pk-ftile h3 { font: 700 17px/1.9 var(--font-urdu), serif; }
 .pk-ftile .pk-body { font-size: 14px; }
 .pk-ficon { width: 38px; height: 38px; border-radius: 10px; background: var(--pk-ink); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
-.pk-ftiles.sp-on .pk-ftile { opacity: .25; transform: translateY(14px); }
+/* Tiles not yet reached sit a little lower and flat; the text is never faded, so it always passes contrast. */
+.pk-ftiles.sp-on .pk-ftile { transform: translateY(14px); }
 .pk-ftiles[data-stage="1"] .pk-ftile:nth-child(-n+1), .pk-ftiles[data-stage="2"] .pk-ftile:nth-child(-n+2),
-.pk-ftiles[data-stage="3"] .pk-ftile:nth-child(-n+3), .pk-ftiles[data-stage="4"] .pk-ftile { opacity: 1; transform: none; box-shadow: var(--pk-shadow); }
+.pk-ftiles[data-stage="3"] .pk-ftile:nth-child(-n+3), .pk-ftiles[data-stage="4"] .pk-ftile { transform: none; box-shadow: var(--pk-shadow); }
 .pk-ftiles:not(.sp-on) .pk-ftile { box-shadow: var(--pk-shadow); }
 
 /* Journey: one road, three stops */

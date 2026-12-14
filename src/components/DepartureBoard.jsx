@@ -233,7 +233,9 @@ export function DepartureBoard({ lang }) {
         </div>
 
         {/* The headline figures, one quiet line under the board */}
-        <dl className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-white/60">
+        {/* The link sits beside the list, not inside it: a <dl> may only hold term/value pairs */}
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-white/60">
+        <dl className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <div className="flex items-baseline gap-1.5">
             <dd className="font-bold text-gold-bright">{state ? t.length : dash}</dd>
             <dt>{day === "today" ? L2("buses left today", "آج کی باقی بسیں") : L2("buses tomorrow", "کل کی بسیں")}</dt>
@@ -246,10 +248,11 @@ export function DepartureBoard({ lang }) {
             <dd className="font-bold text-gold-bright"><CountUp to={years} /></dd>
             <dt>{L2("years on the road", "سال سے سڑک پر")}</dt>
           </div>
+        </dl>
           <Link to={href(lang, "/book")} className="ms-auto font-semibold text-gold-bright underline underline-offset-4">
             {L2("All departures", "تمام روانگیاں")} {ur ? "←" : "→"}
           </Link>
-        </dl>
+        </div>
         <p className="sr-only" aria-live="polite">{next ? (ur ? `اگلی بس: ${next.toName.ur} کے لیے، ${fmtTime(next.departAt, lang)}` : `Next bus: ${fmtTime(next.departAt, lang)} ${next.toName.en}`) : ""}</p>
       </div>
     </section>

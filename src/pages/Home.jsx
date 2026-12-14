@@ -97,6 +97,8 @@ export default function Home() {
       {/* Four promises */}
       <section className="pk-band-wash">
         <div className="container-nk">
+          {/* Heading for screen readers only, so the promise titles (h3) don't skip a level after the h1 */}
+          <h2 className="sr-only">{xt(lang, "Our promises", "ہمارے وعدے")}</h2>
           <div className="pk-promises">
             {promises.map((p, i) => (
               <div key={i}>
