@@ -4,8 +4,8 @@ Disallow: /admin
 Disallow: /r/
 Disallow: /t/
 Disallow: /auth/
-Disallow: /en/book/
-Disallow: /ur/book/
+Disallow: /en/book
+Disallow: /ur/book
 Disallow: /en/account
 Disallow: /ur/account
 Disallow: /en/auth/
