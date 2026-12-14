@@ -856,6 +856,14 @@ html[lang="ur"] .pk-facts dt { letter-spacing: 0; font-size: 13px; }
 .pk-langpop-note { margin-top: 12px; font-size: 13px; color: var(--pk-mute); }
 .pk-langpop-x { position: absolute; top: 12px; inset-inline-end: 12px; width: 34px; height: 34px; border-radius: 999px; border: 0; background: var(--pk-wash); color: var(--pk-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .pk-langpop-x:hover { background: var(--pk-soft); }
+/* Temporary "site being set up" pop-up (DevPopup), on the language pop-up's frame. */
+.pk-devpop { width: min(460px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; }
+.pk-devpop-sign { font-size: 34px; line-height: 1; margin-bottom: 6px; }
+.pk-devpop-t { font: 800 22px/1.2 var(--font-display), sans-serif; letter-spacing: -.01em; }
+html[lang="ur"] .pk-devpop-t { font: 700 22px/1.9 var(--font-urdu), serif; letter-spacing: 0; }
+.pk-devpop-body { margin-top: 10px; display: grid; gap: 8px; font-size: 15px; line-height: 1.55; color: var(--pk-ink2); }
+html[lang="ur"] .pk-devpop-body { font-size: 16px; line-height: 2; }
+.pk-devpop-body .ltr { direction: ltr; unicode-bidi: isolate; }
 
 /* --- Footer --- */
 .pk-footer { background: var(--pk-paper); border-top: 2px solid var(--pk-ink); }

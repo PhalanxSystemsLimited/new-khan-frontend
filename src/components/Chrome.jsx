@@ -390,6 +390,103 @@ export function LangDialog({ lang }) {
   );
 }
 
+/**
+ * Temporary pop-up while the site is being set up (DEV_NOTICE in data/site.js): shown once per visit (per browser
+ * tab), to everyone, after the language pop-up has been answered. The strip at the top (DevNotice) stays on every page.
+ */
+const DEV_SEEN_KEY = "nk_dev_notice_seen";
+export function DevPopup({ lang }) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
+
+  useEffect(() => {
+    if (!DEV_NOTICE) return;
+    const seen = () => {
+      try {
+        return sessionStorage.getItem(DEV_SEEN_KEY) === "1";
+      } catch {
+        return false;
+      }
+    };
+    const langChosen = () => {
+      try {
+        return Boolean(localStorage.getItem(LANG_KEY));
+      } catch {
+        return true; // storage blocked: the language pop-up cannot remember either, do not wait for it
+      }
+    };
+    if (seen()) return;
+    // Wait for the language pop-up (first visit) to be answered, so two pop-ups never stack.
+    let t = null;
+    const tick = () => {
+      if (seen()) return;
+      if (langChosen() && !document.querySelector(".pk-langwrap")) t = setTimeout(() => setOpen(true), 400);
+      else t = setTimeout(tick, 500);
+    };
+    tick();
+    return () => clearTimeout(t);
+  }, []);
+
+  const close = () => {
+    try {
+      sessionStorage.setItem(DEV_SEEN_KEY, "1");
+    } catch {
+      // storage blocked: it shows again on the next page
+    }
+    setOpen(false);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    document.body.style.overflow = "hidden";
+    const box = boxRef.current;
+    box?.querySelector(".pk-devpop-ok")?.focus();
+    const key = (e) => {
+      if (e.key === "Escape") return close();
+      if (e.key !== "Tab" || !box) return;
+      // Keep the keyboard inside the pop-up while it is open.
+      const f = [...box.querySelectorAll("button, a[href]")];
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last.focus());
+      else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus());
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", key);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <div className="pk-langwrap" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div ref={boxRef} className="pk-langpop pk-devpop" role="alertdialog" aria-modal="true" aria-labelledby="pk-dev-t" aria-describedby="pk-dev-d">
+        <button type="button" className="pk-langpop-x" aria-label={xt(lang, "Close", "بند کریں")} onClick={close}>
+          <svg aria-hidden viewBox="0 0 24 24" width="16" height="16">
+            <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        </button>
+        <img src="/new-khan-logo-2026.webp" alt="New Khan" className="pk-langpop-logo" />
+        <p className="pk-devpop-sign" aria-hidden>🚧</p>
+        <p className="pk-devpop-t" id="pk-dev-t">{xt(lang, "Website still being set up", "ویب سائٹ ابھی تیاری کے مرحلے میں ہے")}</p>
+        <div id="pk-dev-d" className="pk-devpop-body">
+          <p>{xt(lang, "This website is in its development phase. Online booking is not open yet, so any booking made here will not be valid.", "آن لائن بکنگ ابھی شروع نہیں ہوئی، اس لیے یہاں کی گئی کوئی بھی بکنگ درست نہیں ہوگی۔")}</p>
+          <p>
+            {xt(lang, "To book a seat, please call", "سیٹ بُک کرنے کے لیے")}{" "}
+            <a href={telLink} className="ltr font-bold underline underline-offset-2">{company.helpline}</a>{" "}
+            {xt(lang, "or visit a New Khan terminal.", "پر کال کریں یا نیو خان ٹرمینل پر تشریف لائیں۔")}
+          </p>
+        </div>
+        <div className="pk-langpop-btns">
+          <button type="button" className="pk-btn pk-btn-ink pk-devpop-ok" onClick={close}>{xt(lang, "I understand", "میں سمجھ گیا")}</button>
+          <a href={telLink} className="pk-btn">{xt(lang, "Call us", "کال کریں")}</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Always-visible thumb-reach bar on phones (unchanged from the live site). */
 export function StickyBar({ lang }) {
   // Not on the booking screens: the search form is the page itself, and the bus list and seat map have their

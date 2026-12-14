@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { BookingSearchWithQuery } from "./booking/BookingSearch";
 import { BookShell } from "./booking/Shell";
-import { DevNotice, Footer, Header, LangDialog, StickyBar, TopBar, WhatsappFloat } from "./components/Chrome";
+import { DevNotice, DevPopup, Footer, Header, LangDialog, StickyBar, TopBar, WhatsappFloat } from "./components/Chrome";
 import { dirOf, isLang, u } from "./lib/i18n";
 import { useLang } from "./lib/useLang";
 import { usePageMeta } from "./components/parts";
@@ -95,6 +95,7 @@ function Layout() {
       <StickyBar lang={lang} />
       <WhatsappFloat lang={lang} />
       <LangDialog lang={lang} />
+      <DevPopup lang={lang} />
       <Toaster lang={lang} />
     </>
   );
