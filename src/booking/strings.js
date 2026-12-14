@@ -148,6 +148,7 @@ export const bk = {
   reserving: { en: "Reserving…", ur: "سیٹیں محفوظ کی جا رہی ہیں…" },
   reserveNote: { en: "Reserving holds your seats for 3 hours. You pay on the next screens.", ur: "محفوظ کرنے پر سیٹیں 3 گھنٹے تک آپ کے لیے رکی رہیں گی۔ ادائیگی اگلے مرحلے میں ہو گی۔" },
   errSeats: { en: "Choose {seatsN} for {leg}.", ur: "{leg} کے لیے {seatsN} منتخب کریں۔" },
+  devNoticeSeats: { en: "Online booking is not open yet: bookings here are not valid.", ur: "آن لائن بکنگ ابھی شروع نہیں ہوئی۔" },
   seatsToChoose: { en: "{seatsN} still to choose", ur: "ابھی {seatsN} منتخب کرنا باقی ہے" },
   errName: { en: "Enter the passenger's full name.", ur: "مسافر کا پورا نام لکھیں۔" },
   errPhone: { en: "Enter a Pakistani mobile number, for example 0311 1007555.", ur: "پاکستانی موبائل نمبر لکھیں، مثلاً 0311 1007555۔" },

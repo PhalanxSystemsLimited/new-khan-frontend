@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { BookingSearchWithQuery } from "./booking/BookingSearch";
 import { BookShell } from "./booking/Shell";
-import { Footer, Header, LangDialog, StickyBar, TopBar, WhatsappFloat } from "./components/Chrome";
+import { DevNotice, Footer, Header, LangDialog, StickyBar, TopBar, WhatsappFloat } from "./components/Chrome";
 import { dirOf, isLang, u } from "./lib/i18n";
 import { useLang } from "./lib/useLang";
 import { usePageMeta } from "./components/parts";
@@ -81,6 +81,7 @@ function Layout() {
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-gold focus:p-3 focus:text-black">{u("skip", lang)}</a>
+      <DevNotice lang={lang} />
       <TopBar lang={lang} />
       <Header lang={lang} />
       <main id="main" className="pk-main">

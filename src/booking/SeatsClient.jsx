@@ -1,7 +1,7 @@
 import { toast } from "../components/Toast";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { busTypes } from "../data/site";
+import { busTypes, DEV_NOTICE } from "../data/site";
 import { arrow } from "../lib/links";
 import { checkPromo, createBooking, getSeats, getTrip, IS_LIVE, PROMO_ON } from "./api";
 import { getSession } from "./auth";
@@ -585,7 +585,12 @@ export function SeatsClient({ lang }) {
 
       <aside className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-gold bg-white/97 px-3 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur">
         <div className="container-nk">
-          <p className="truncate text-xs text-mute sm:whitespace-normal">{bt(IS_LIVE ? "reserveNoteLive" : "reserveNote", lang)}</p>
+          {DEV_NOTICE ? (
+            // Temporary (DEV_NOTICE in data/site.js): online booking is not open yet.
+            <p className="text-xs font-semibold text-amber-900">{bt("devNoticeSeats", lang)}</p>
+          ) : (
+            <p className="truncate text-xs text-mute sm:whitespace-normal">{bt(IS_LIVE ? "reserveNoteLive" : "reserveNote", lang)}</p>
+          )}
           <div className="mt-1.5 flex items-center justify-between gap-3">
             {seatsToChoose > 0 ? (
               // Seats still to choose (none yet, or one was taken by someone else): say so instead of a total.

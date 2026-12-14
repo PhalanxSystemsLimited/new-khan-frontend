@@ -5,6 +5,9 @@
  */
 
 export const PLACEHOLDER = true;
+/** Temporary "site still being set up, online booking not open yet" notice (top strip + seats page). Set to
+ *  false at launch and push: it disappears everywhere. */
+export const DEV_NOTICE = true;
 export const SITE_URL = "https://www.newkhan.pk";
 
 export let company = {name:"New Khan",founded:1956,acSince:1983,fleet:{ac:10},helpline:"0311 1007555",helplineTel:"+923111007555",whatsapp:"923111007555",email:"info@newkhan.pk",bookmeUrl:"https://www.bookme.pk/",address:{street:"55 Lawrence Road",city:"Lahore",region:"Punjab",country:"PK"},addressUr:{street:"55 لارنس روڈ",city:"لاہور",region:"پنجاب",country:"پاکستان"},helplineHours:{en:"Daily, 8am to midnight",ur:"روزانہ، صبح 8 بجے سے رات 12 بجے تک"},social:{facebook:"https://www.facebook.com/NewKhan.Official",instagram:"",youtube:""},

@@ -1,7 +1,7 @@
 import { toast } from "./Toast";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { company, legalLine } from "../data/site";
+import { company, DEV_NOTICE, legalLine } from "../data/site";
 import { u } from "../lib/i18n";
 import { href, telLink, whatsappLink } from "../lib/links";
 import { WhatsappIcon, xt } from "./parts";
@@ -35,6 +35,33 @@ const LANG_KEY = "nk_lang_choice";
 
 /** The path after /en or /ur, e.g. "/book/manage" ("" for the home page). */
 const usePagePath = () => useLocation().pathname.replace(/^\/(en|ur)/, "").replace(/\/$/, "");
+
+/**
+ * Temporary notice while the site is being set up (DEV_NOTICE in data/site.js). Added in the browser only, after
+ * the page loads, so it is not in the pre-built pages Google reads (no "under development" text in search results).
+ */
+export function DevNotice({ lang }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => setShown(DEV_NOTICE), []);
+  if (!shown) return null;
+  return (
+    <div role="note" className="border-b-2 border-amber-400 bg-amber-50 text-amber-950">
+      {/* Phones: one short sentence, so the strip stays small (Urdu letters run tall). */}
+      <p className="container-nk py-1.5 text-center text-sm leading-snug sm:hidden">
+        <b>{xt(lang, "Website still being set up:", "ویب سائٹ ابھی تیاری میں ہے:")}</b>{" "}
+        {xt(lang, "online bookings are not valid yet. To book,", "آن لائن بکنگ ابھی درست نہیں۔ بکنگ کے لیے")}{" "}
+        <a href={telLink} className="font-semibold underline underline-offset-2">{xt(lang, "call us", "کال کریں")}</a>
+        {xt(lang, ".", "۔")}
+      </p>
+      <p className="container-nk hidden py-2 text-center text-sm leading-snug sm:block">
+        <b>{xt(lang, "This website is still being set up.", "یہ ویب سائٹ ابھی تیاری کے مرحلے میں ہے۔")}</b>{" "}
+        {xt(lang, "Online booking is not open yet, so bookings made here will not be valid. To book, please", "آن لائن بکنگ ابھی شروع نہیں ہوئی، اس لیے یہاں کی گئی بکنگ درست نہیں ہوگی۔ بکنگ کے لیے")}{" "}
+        <a href={telLink} className="font-semibold underline underline-offset-2">{xt(lang, "call us", "کال کریں")}</a>{" "}
+        {xt(lang, "or visit a New Khan terminal.", "یا نیو خان ٹرمینل پر تشریف لائیں۔")}
+      </p>
+    </div>
+  );
+}
 
 /** Thin ink bar on top: the helpline, with the Urdu line beside it on English pages. */
 export function TopBar({ lang }) {
