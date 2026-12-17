@@ -22,11 +22,23 @@ import { fmtDate, fmtTime, pkr } from "./time";
 /* ---- client-side validation (helps the customer; the backend re-validates everything) ---- */
 const phoneOk = (v) => /^(?:\+92|0092|92|0)?3\d{9}$/.test(v.replace(/[\s-]/g, ""));
 const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
-const nameOk = (v) => v.trim().length >= 2 && /^[\p{L}\p{M} .'-]+$/u.test(v.trim());
+// A name may hold letters (any language), spaces, dots, apostrophes and hyphens: the same rule as the server.
+const NAME_CHAR = /[\p{L}\p{M} .'-]/u;
+/** What is wrong with a name, as [message key, values], or null when it is fine. Says which characters to remove. */
+function nameIssue(v) {
+  const t = v.trim();
+  if (!t) return ["errName"];
+  const bad = [...new Set([...t].filter((c) => !NAME_CHAR.test(c)))];
+  // The characters are isolated left-to-right, so they read correctly inside an Urdu sentence too.
+  if (bad.length) return [bad.every((c) => /\p{Nd}/u.test(c)) ? "errNameDigits" : "errNameSymbols", { chars: `\u2066${bad.join(" ")}\u2069` }];
+  if (t.length < 2) return ["errNameShort"];
+  return null;
+}
 
+/** Each passenger field's check: [message key, values] when something is wrong, else null. */
 const checks = {
-  name: [nameOk, "errName"],
-  phone: [phoneOk, "errPhone"],
+  name: nameIssue,
+  phone: (v) => (phoneOk(v) ? null : ["errPhone"]),
 };
 // Gender is not typed in: it comes from the seat (one tap = female, two taps = male).
 // No CNIC per passenger: the booking holder's CNIC (below the passengers) is the one that counts.
@@ -88,7 +100,9 @@ export function SeatsClient({ lang }) {
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [banner, setBanner] = useState("");
+  // A problem the server reported on "Reserve" (a seat just taken, a rule...): shown in the bottom bar.
+  // `target` is the id "Show me" scrolls to.
+  const [serverMsg, setServerMsg] = useState(null);
   // Promo code (online customers only): what is typed, the code the server accepted with its discount, and why not.
   const [promoText, setPromoText] = useState("");
   const [promo, setPromo] = useState(null); // { code, subtotal, discount, total } once applied
@@ -96,7 +110,6 @@ export function SeatsClient({ lang }) {
   const [promoErr, setPromoErr] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false); // "verify your mobile" (only when SMS is set up)
-  const summaryRef = useRef(null);
   // "I agree to the Terms and the Privacy policy" (customers; counter staff do not see it).
   const [agreed, setAgreed] = useState(false);
   const agreeRef = useRef(null);
@@ -225,6 +238,7 @@ export function SeatsClient({ lang }) {
     if (current === null && slot < 0 && !l.picked.includes(null)) return say("seatLimit");
 
     goneRef.current = false;
+    setServerMsg(null);
     setLegs((ls) =>
       ls.map((x, i) => {
         if (i !== leg) return x;
@@ -263,8 +277,8 @@ export function SeatsClient({ lang }) {
   const countOf = (slots, g) => picksOf(slots).filter((p) => p.gender === g).length;
 
   const errFor = (i, f) => {
-    const [ok, key] = checks[f];
-    return ok(pass[i][f] ?? "") ? "" : bt(key, lang);
+    const issue = checks[f](pass[i][f] ?? "");
+    return issue ? bt(issue[0], lang, issue[1]) : "";
   };
   const emailErr = emailOk(email) ? "" : bt("errEmail", lang);
   // Required: one CNIC per booking (the holder's; a family travels on one CNIC).
@@ -284,7 +298,45 @@ export function SeatsClient({ lang }) {
     : [];
   // The most seats still missing on any bus (0 once every passenger has a seat on every bus).
   const seatsToChoose = legs ? Math.max(0, ...legs.map((l) => pax - picksOf(l.picked).length)) : 0;
-  const anyError = seatErrors.some(Boolean) || pass.some((_, i) => shown(i) && FIELDS.some((f) => errFor(i, f))) || !!emailErr || !!holderCnicErr;
+
+  // Everything still to fix, in page order, each with the id "Show me" takes the customer to. Shown in the bottom
+  // bar after the first "Reserve", and it shrinks as things are fixed: the page itself never jumps.
+  const fieldLabel = (i, f) => {
+    const l = bt(f === "name" ? "fullName" : f, lang);
+    return each && pax > 1 ? `${bt("passengerN", lang, { n: i + 1 })} · ${l}` : l;
+  };
+  const problems = [];
+  (legs ?? []).forEach((l, i) => {
+    if (seatErrors[i]) problems.push({ label: legs.length > 1 ? legName(l, i) : bt("seatsLabel", lang), msg: goneRef.current ? bt("seatTaken", lang) : seatErrors[i], target: `leg-${i}` });
+  });
+  pass.forEach((_, i) => {
+    if (!shown(i)) return;
+    for (const f of FIELDS) {
+      const e = errFor(i, f);
+      if (e) problems.push({ label: fieldLabel(i, f), msg: e, target: `p-${i}-${f}` });
+    }
+  });
+  if (emailErr) problems.push({ label: bt("contactEmail", lang), msg: emailErr, target: "contact-email" });
+  if (holderCnicErr) problems.push({ label: bt(staff ? "holderCnicStaff" : "holderCnic", lang), msg: holderCnicErr, target: "holder-cnic" });
+  if (!staff && !agreed) problems.push({ label: bt("agreeShort", lang), msg: bt("agreeNeeded", lang), target: "f-agree" });
+  const sep = lang === "ur" ? "، " : ", ";
+  const bar = serverMsg
+    ?? (submitted && problems.length
+      ? {
+          text: problems.length === 1
+            ? bt("fixOne", lang, { field: problems[0].label, msg: problems[0].msg })
+            : bt("fixMany", lang, { n: problems.length, list: problems.map((x) => x.label).join(sep) }),
+          target: problems[0].target,
+        }
+      : null);
+  /** "Show me": brings the problem into view (centred, above the bar) and puts the cursor there. */
+  const showMe = (id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+    el.focus({ preventScroll: true });
+  };
 
   /** "Apply": the server works out the discount for these seats on the first bus; nothing is reserved yet. */
   async function applyPromo(e) {
@@ -317,21 +369,11 @@ export function SeatsClient({ lang }) {
   async function reserve() {
     if (busy) return; // a second click while the first is on its way
     setSubmitted(true);
-    setBanner("");
-    if (anyError || !legs) {
-      // Only a seat is missing because someone else took it: say that, not "fix the highlighted fields".
-      const onlySeatsGone = goneRef.current && seatErrors.some(Boolean) && !pass.some((_, i) => shown(i) && FIELDS.some((f) => errFor(i, f))) && !emailErr && !holderCnicErr;
-      setBanner(bt(onlySeatsGone ? "seatTaken" : "fixErrors", lang));
-      summaryRef.current?.focus();
-      return;
-    }
-    if (!staff && !agreed) {
-      setBanner(bt("agreeNeeded", lang));
-      agreeRef.current?.focus();
-      return;
-    }
+    setServerMsg(null);
+    // Something to fix: the bottom bar says what (with "Show me"); the page stays where the customer is.
+    if (!legs || problems.length) return;
     if (IS_LIVE && !getSession()) {
-      setBanner(bt("signInToBook", lang));
+      setServerMsg({ text: bt("signInToBook", lang) });
       setAuthOpen(true);
       return;
     }
@@ -352,7 +394,7 @@ export function SeatsClient({ lang }) {
       navigate(bookUrl(lang, r.confirmed ? "confirmed" : "reserved", { ref: r.refs.join(",") }));
     } catch (e) {
       if (e instanceof ApiError && (e.code === "SEAT_TAKEN" || e.code === "SEAT_GENDER")) {
-        setBanner(bt(e.code === "SEAT_GENDER" ? "seatGenderConflict" : "seatTaken", lang));
+        setServerMsg({ text: bt(e.code === "SEAT_GENDER" ? "seatGenderConflict" : "seatTaken", lang), target: "leg-0" });
         await load(); // refresh the map; conflicting picks are dropped
       } else if (e instanceof ApiError && e.code === "PHONE_NOT_VERIFIED") {
         // SMS is set up: the contact mobile (first passenger's) must be verified once, then booking continues.
@@ -361,22 +403,21 @@ export function SeatsClient({ lang }) {
         return;
       } else if (e instanceof ApiError && e.code === "CNIC_REQUIRED") {
         setTouched((t) => ({ ...t, holderCnic: true }));
-        setBanner(e.message);
+        setServerMsg({ text: e.message, target: "holder-cnic" });
       } else if (e instanceof ApiError && e.code === "AUTH_REQUIRED") {
-        setBanner(bt("signInToBook", lang));
+        setServerMsg({ text: bt("signInToBook", lang) });
         setAuthOpen(true);
       } else if (e instanceof ApiError && e.code === "TOO_MANY_PENDING") {
-        setBanner(bt("tooManyPending", lang));
+        setServerMsg({ text: bt("tooManyPending", lang) });
       } else if (e instanceof ApiError && e.code === "RATE_LIMITED") {
-        setBanner(bt("rateLimited", lang));
+        setServerMsg({ text: bt("rateLimited", lang) });
       } else if (e instanceof ApiError && e.code === "RETRY") {
-        setBanner(bt("systemBusy", lang));
+        setServerMsg({ text: bt("systemBusy", lang) });
       } else {
         // The server's own reason when it gave one (a closed terminal, a counter rule), else the general message.
-        setBanner(e instanceof ApiError && ["INVALID_INPUT", "NOT_YOUR_TERMINAL"].includes(e.code) && e.message ? e.message : bt("reserveFailed", lang));
+        setServerMsg({ text: e instanceof ApiError && ["INVALID_INPUT", "NOT_YOUR_TERMINAL"].includes(e.code) && e.message ? e.message : bt("reserveFailed", lang) });
       }
       setBusy(false);
-      summaryRef.current?.focus();
     }
   }
 
@@ -399,16 +440,14 @@ export function SeatsClient({ lang }) {
   const toPay = Math.max(0, total - discount);
 
   return (
-    <div className="pb-28">
-      <div ref={summaryRef} tabIndex={-1} className="outline-none" aria-live="assertive">
-        {banner && <p role="alert" className="mt-4 rounded-xl border border-red-300 bg-red-50 p-3 text-red-900">{banner}</p>}
-      </div>
+    // Room at the bottom for the fixed bar (taller while it shows a message), so it never covers the last field.
+    <div className={bar ? "pb-48" : "pb-28"}>
 
       {legs.map((l, i) => {
         const bus = busTypes.find((b) => b.id === l.trip.busType) ?? busTypes[0];
         return (
           <section key={l.trip.id} className="card mt-6" aria-labelledby={`leg-${i}`}>
-            <h2 id={`leg-${i}`} className="h3 text-black">{legName(l, i)}</h2>
+            <h2 id={`leg-${i}`} tabIndex={-1} className="h3 text-black outline-none">{legName(l, i)}</h2>
             <p className="mt-1 text-sm text-mute">
               {fmtDate(l.trip.departAt, lang)} · <span className={lang === "ur" ? "" : "ltr"}>{fmtTime(l.trip.departAt, lang)}</span> · {bus.name[lang]} · <span className="ltr">{pkr(l.trip.fare)}{star}</span> {bt("perSeat", lang)}
             </p>
@@ -597,7 +636,18 @@ export function SeatsClient({ lang }) {
 
       <aside className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-gold bg-white/97 px-3 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur">
         <div className="container-nk">
-          {DEV_NOTICE ? (
+          {/* What still needs fixing (or the server's reason), right beside the button; read out at once. */}
+          <div aria-live="assertive">
+            {bar && (
+              <div className="mb-1.5 flex items-start justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-sm text-red-900">
+                <p className="min-w-0">{bar.text}</p>
+                {bar.target && (
+                  <button type="button" onClick={() => showMe(bar.target)} className="shrink-0 font-semibold underline underline-offset-4">{bt("showMe", lang)}</button>
+                )}
+              </div>
+            )}
+          </div>
+          {bar ? null : DEV_NOTICE ? (
             // Temporary (DEV_NOTICE in data/site.js): online booking is not open yet.
             <p className="text-xs font-semibold text-amber-900">{bt("devNoticeSeats", lang)}</p>
           ) : (
@@ -617,7 +667,7 @@ export function SeatsClient({ lang }) {
                 {pkr(toPay)}<sup>{star}</sup>
               </p>
             )}
-            {/* Always clickable: validation happens on click and moves focus to the message */}
+            {/* Always clickable: on a click with something to fix, the message appears just above (no jump) */}
             <button type="button" onClick={reserve} disabled={busy} aria-busy={busy} className="btn btn-gold btn-shine shrink-0 whitespace-nowrap disabled:opacity-60">{busy ? bt("reserving", lang) : bt("reserve", lang)}</button>
           </div>
         </div>
