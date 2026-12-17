@@ -873,6 +873,50 @@ html[lang="ur"] .pk-devpop-body { font-size: 16px; line-height: 2; }
 .pk-footer-links { display: flex; flex-direction: column; gap: 4px; }
 .pk-footer-legal { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--pk-ink) 18%, transparent); font-size: 12.5px; }
 .pk-footer a { color: var(--pk-ink2); }
+.pk-footer-btn { all: unset; cursor: pointer; color: var(--pk-ink2); text-align: start; }
+.pk-footer-btn:hover { text-decoration: underline; }
+.pk-footer-btn:focus-visible { outline: 2px solid var(--pk-ink); outline-offset: 2px; border-radius: 2px; }
+
+/* --- Cookie banner (fixed at the bottom: nothing on the page moves) and the Cookie settings window --- */
+.pk-ck { position: fixed; inset-inline: 0; bottom: 0; z-index: 75; padding: 12px; pointer-events: none; }
+.pk-ck-in { pointer-events: auto; margin: 0 auto; max-width: 1080px; background: #fff; color: var(--pk-ink); border: 2px solid var(--pk-ink); border-radius: 14px; box-shadow: 5px 5px 0 var(--pk-ink); padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.pk-ck-text { flex: 1 1 420px; font-size: 14px; line-height: 1.55; color: var(--pk-ink2); }
+html[lang="ur"] .pk-ck-text { font-size: 15px; line-height: 2; }
+.pk-ck-title { font-weight: 800; color: var(--pk-ink); font-size: 15.5px; margin-bottom: 2px; }
+.pk-ck-text a, .pk-ckpop-d a { color: var(--pk-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.pk-ck-actions, .pk-ckpop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Accept and Reject look exactly the same: neither is pushed. */
+.pk-ck-btn { min-height: 44px; min-width: 128px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--pk-ink); background: var(--pk-ink); color: #fff; font-weight: 700; font-size: 14.5px; cursor: pointer; }
+.pk-ck-btn:hover { background: #2c3136; }
+.pk-ck-btn:focus-visible, .pk-ck-link:focus-visible, .pk-ck-switch:focus-visible { outline: 3px solid #e9b23a; outline-offset: 2px; }
+.pk-ck-link { min-height: 44px; padding: 8px 6px; background: none; border: 0; color: var(--pk-ink); font-weight: 700; font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (max-width: 640px) {
+  .pk-ck { padding: 8px; }
+  .pk-ck-in { padding: 14px; max-height: 70dvh; overflow-y: auto; }
+  .pk-ck-actions { width: 100%; }
+  .pk-ck-actions .pk-ck-btn { flex: 1 1 0; min-width: 0; }
+  .pk-ck-actions .pk-ck-link { width: 100%; text-align: center; }
+}
+.pk-ckpop { position: relative; width: min(560px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 26px 24px 22px; background: #fff; border: 2px solid var(--pk-ink); border-radius: 16px; box-shadow: 6px 6px 0 var(--pk-ink); animation: pk-pop .4s cubic-bezier(.2, 1.25, .4, 1); }
+.pk-ckpop-t { font: 800 22px/1.2 var(--font-display), sans-serif; padding-inline-end: 40px; }
+html[lang="ur"] .pk-ckpop-t { font: 700 22px/1.9 var(--font-urdu), serif; }
+.pk-ckpop-d { margin-top: 6px; font-size: 14.5px; line-height: 1.55; color: var(--pk-ink2); }
+html[lang="ur"] .pk-ckpop-d, html[lang="ur"] .pk-ck-row-d { line-height: 2; }
+.pk-ckpop-note { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--pk-wash); font-size: 13.5px; }
+.pk-ck-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.pk-ck-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 12px 14px; border: 1.5px solid var(--pk-soft); border-radius: 12px; }
+.pk-ck-row-t { font-weight: 800; color: var(--pk-ink); }
+.pk-ck-row-d { margin-top: 2px; font-size: 13.5px; line-height: 1.5; color: var(--pk-ink2); }
+.pk-ck-row-d em { font-style: normal; font-weight: 600; color: var(--pk-mute); }
+.pk-ck-switch { position: relative; flex: none; width: 52px; height: 30px; margin-top: 2px; border-radius: 999px; border: 2px solid var(--pk-ink); background: #fff; cursor: pointer; padding: 0; }
+.pk-ck-switch[aria-checked="true"] { background: var(--pk-ink); }
+.pk-ck-switch:disabled { cursor: not-allowed; opacity: .55; }
+.pk-ck-knob { position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 999px; background: var(--pk-ink); transition: transform .2s; }
+.pk-ck-switch[aria-checked="true"] .pk-ck-knob { background: #fff; transform: translateX(22px); }
+html[dir="rtl"] .pk-ck-switch[aria-checked="true"] .pk-ck-knob { transform: translateX(-22px); }
+.pk-ckpop-actions { margin-top: 16px; justify-content: flex-end; }
+@media (max-width: 520px) { .pk-ckpop-actions .pk-ck-btn { flex: 1 1 100%; } }
+@media (prefers-reduced-motion: reduce) { .pk-ckpop { animation: none; } .pk-ck-knob { transition: none; } }
 
 /* --- "Powered by Phalanx Systems" band under the footer (site ink + silver; keeps the room the floating buttons need) --- */
 .phx-band { --phx-accent: var(--pk-silver); --phx-line: rgba(197,204,211,.6); --phx-halo: rgba(197,204,211,.12); --phx-glow: rgba(197,204,211,.45); --phx-ink: #f2f3f5; --phx-muted: rgba(255,255,255,.66); background: var(--pk-ink); color: var(--phx-muted); }

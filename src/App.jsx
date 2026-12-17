@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams 
 import { BookingSearchWithQuery } from "./booking/BookingSearch";
 import { BookShell } from "./booking/Shell";
 import { DevNotice, DevPopup, Footer, Header, LangDialog, StickyBar, TopBar, WhatsappFloat } from "./components/Chrome";
+import { ConsentScripts, CookieConsent } from "./components/CookieConsent";
 import { dirOf, isLang, u } from "./lib/i18n";
 import { useLang } from "./lib/useLang";
 import { usePageMeta } from "./components/parts";
@@ -96,6 +97,9 @@ function Layout() {
       <WhatsappFloat lang={lang} />
       <LangDialog lang={lang} />
       <DevPopup lang={lang} />
+      {/* Cookie banner (only once a tracker is registered in lib/trackers.js) and the scripts the visitor allowed */}
+      <CookieConsent lang={lang} />
+      <ConsentScripts />
       <Toaster lang={lang} />
     </>
   );

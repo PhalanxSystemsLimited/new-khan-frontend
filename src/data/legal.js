@@ -8,7 +8,7 @@
  */
 
 /** Date the documents were last changed, shown on every policy page. */
-export let legalUpdated = {"en":"18 November 2026","ur":"18 نومبر 2026"};
+export let legalUpdated = {"en":"17 December 2026","ur":"17 دسمبر 2026"};
 
 export let legalDocs = [
  {
@@ -394,8 +394,12 @@ export let legalDocs = [
     },
     "p": [
      {
-      "en": "This website uses only what it needs to work, such as remembering your booking while you complete it. It does not use advertising or tracking cookies.",
-      "ur": "یہ ویب سائٹ صرف وہی چیزیں استعمال کرتی ہے جو اس کے چلنے کے لیے ضروری ہیں، جیسے بکنگ مکمل کرتے وقت آپ کی بکنگ یاد رکھنا۔ یہ اشتہاری یا ٹریکنگ کوکیز استعمال نہیں کرتی۔"
+      "en": "This website uses only what it needs to work. It does not use advertising or tracking cookies, and no analytics or advertising scripts run on it. What it keeps in your browser: whether you are signed in; the booking you are making, so a refresh does not lose it; the language you picked; a copy of the website's text so pages open faster; and small notes so the same notice is not shown twice.",
+      "ur": "یہ ویب سائٹ صرف وہی چیزیں استعمال کرتی ہے جو اس کے چلنے کے لیے ضروری ہیں۔ یہ اشتہاری یا ٹریکنگ کوکیز استعمال نہیں کرتی، اور اس پر کوئی تجزیاتی یا اشتہاری اسکرپٹ نہیں چلتی۔ آپ کے براؤزر میں یہ چیزیں محفوظ ہوتی ہیں: آپ سائن اِن ہیں یا نہیں؛ آپ کی زیرِ عمل بکنگ، تاکہ صفحہ دوبارہ کھولنے پر ضائع نہ ہو؛ آپ کی منتخب زبان؛ ویب سائٹ کے متن کی ایک کاپی تاکہ صفحات جلد کھلیں؛ اور چھوٹے نوٹس تاکہ ایک ہی اطلاع دوبارہ نہ دکھائی جائے۔"
+     },
+     {
+      "en": "If we ever add optional cookies (for example to count visits), we will ask you first and nothing optional will run until you agree. You can change your choice at any time with Cookie settings at the bottom of every page, and browsers that send a Do Not Track or Global Privacy Control signal are treated as having said no.",
+      "ur": "اگر ہم کبھی اختیاری کوکیز شامل کریں (مثلاً وزٹس گننے کے لیے) تو پہلے آپ سے پوچھیں گے، اور آپ کی رضامندی کے بغیر کوئی اختیاری چیز نہیں چلے گی۔ آپ ہر صفحے کے نیچے کوکی سیٹنگز سے کسی بھی وقت اپنا انتخاب بدل سکتے ہیں، اور جو براؤزر Do Not Track یا Global Privacy Control بھیجتے ہیں انہیں انکار سمجھا جاتا ہے۔"
      }
     ]
    },

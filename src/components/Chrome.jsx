@@ -5,6 +5,7 @@ import { company, DEV_NOTICE, legalLine } from "../data/site";
 import { u } from "../lib/i18n";
 import { href, telLink, whatsappLink } from "../lib/links";
 import { WhatsappIcon, xt } from "./parts";
+import { openPreferencesModal } from "../lib/consent";
 import { IS_LIVE } from "../booking/api";
 import { signOut, useSession } from "../booking/auth";
 import { AuthDialog } from "../booking/AuthDialog";
@@ -298,6 +299,8 @@ export function Footer({ lang }) {
           <Link to={href(lang, "/policies#shipping")}>{xt(lang, "Service delivery", "سروس کی فراہمی")}</Link>
           <Link to={href(lang, "/privacy")}>{xt(lang, "Privacy", "رازداری")}</Link>
           <Link to={href(lang, "/terms")}>{xt(lang, "Terms and conditions", "شرائط و ضوابط")}</Link>
+          {/* Opens the cookie choices at any time, to give or take back consent */}
+          <button type="button" className="pk-footer-btn" onClick={openPreferencesModal}>{xt(lang, "Cookie settings", "کوکی سیٹنگز")}</button>
         </div>
         {/* Who operates the service (the registered company), across the full width under the columns. */}
         {legalLine(lang) && <p className="pk-footer-legal">{legalLine(lang)}</p>}
