@@ -275,6 +275,18 @@ export async function getSeats(id) {
 
 const STATUS = { pending: "HELD", confirmed: "CONFIRMED", completed: "CONFIRMED", cancelled: "CANCELLED", refunded: "CANCELLED", expired: "EXPIRED" };
 
+/** Booking-level details only the e-ticket PDF shows (see ticketPdf.jsx). */
+const eTicketFields = (d) => ({ channel: d.channel ?? null, createdAt: d.createdAt ?? null, confirmedAt: d.confirmedAt ?? null });
+/** Journey details only the e-ticket PDF shows: the two cities in large type, route code, bus class, where to board. */
+const eTicketTrip = (d) => ({
+  fromCity: d.boardingCity ?? null,
+  toCity: d.droppingCity ?? null,
+  routeCode: d.routeCode ?? null,
+  routeName: d.routeName ?? null,
+  busClass: d.busClass ?? null,
+  boardingAddress: d.boardingAddress ?? null,
+});
+
 function mapBooking(d) {
   const paid = (d.payments ?? []).find((p) => p.status === "succeeded");
   return {
@@ -285,7 +297,9 @@ function mapBooking(d) {
     paymentOpen: Boolean(d.paymentOpen), // an online payment was started and is not settled yet
     contactEmail: d.contactEmail ?? "",
     holderCnicMasked: d.holderCnicMasked ?? null, // e.g. 35202-•••••••-1 (the full number never reaches the browser)
-    passengers: d.tickets.map((t) => ({ name: t.passengerName })),
+    passengers: d.tickets.map((t) => ({ name: t.passengerName, ticketNo: t.ticketNo ?? null })),
+    ...eTicketFields(d),
+    contactPhone: d.contactPhone ?? null,
     legs: [
       {
         tripId: String(d.tripId),
@@ -297,6 +311,7 @@ function mapBooking(d) {
           busType: "ac",
           fare: d.tickets[0]?.fareAmount ?? 0,
           boardingTerminal: d.boardingTerminal,
+          ...eTicketTrip(d),
         },
         seats: d.tickets.map((t) => t.seatNumber),
         fare: d.subtotal,
@@ -382,8 +397,10 @@ export async function lookupBooking(pnr, phone) {
     status: STATUS[d.status] ?? "HELD",
     holdExpiresAt: null,
     contactEmail: "",
-    passengers: d.tickets.map((t) => ({ name: t.passengerName })),
-    legs: [{ tripId: d.pnr, trip: { fromName: L(d.boardingTerminal), toName: L(d.droppingTerminal), departAt: d.boardingAt, arriveAt: d.boardingAt, busType: "ac", fare: 0, boardingTerminal: d.boardingTerminal }, seats: d.tickets.map((t) => t.seatNumber), fare: d.totalAmount }],
+    passengers: d.tickets.map((t) => ({ name: t.passengerName, ticketNo: t.ticketNo ?? null })),
+    ...eTicketFields(d),
+    contactPhone: phone,
+    legs: [{ tripId: d.pnr, trip: { fromName: L(d.boardingTerminal), toName: L(d.droppingTerminal), departAt: d.boardingAt, arriveAt: d.droppingAt ?? d.boardingAt, busType: "ac", fare: 0, boardingTerminal: d.boardingTerminal, ...eTicketTrip(d) }, seats: d.tickets.map((t) => t.seatNumber), fare: d.totalAmount }],
     total: d.totalAmount,
     emails: [],
     canCancel: false,

@@ -7,6 +7,7 @@ import { cancelBooking, getBooking, getCancelQuote, IS_LIVE, resendConfirmation 
 import { bookUrl, useNow } from "./hooks";
 import { bt } from "./strings";
 import { fmtDate, fmtDateTime, fmtTime, hms, pkr } from "./time";
+import { ETicket } from "./ETicket";
 import { downloadTicketPdf } from "./ticketPdf";
 
 const badge = {
@@ -62,7 +63,6 @@ export function BookingView({ lang, bookingRef, initial, paymentFailed = false, 
   // returns below: a hook after an early return runs on some draws and not others, and React then drops the page.
   const [quote, setQuote] = useState(null);
   const dlg = useRef(null);
-  const ticketEl = useRef(null); // what "Download PDF" captures
 
   const refresh = useCallback(async () => {
     if (initial?.readOnly) return; // public lookups cannot be reloaded without signing in
@@ -144,7 +144,7 @@ export function BookingView({ lang, bookingRef, initial, paymentFailed = false, 
   async function downloadPdf() {
     setPdfBusy(true);
     try {
-      await downloadTicketPdf(ticketEl.current, `New-Khan-ticket-${b.ref}.pdf`);
+      await downloadTicketPdf(`New-Khan-ticket-${b.ref}.pdf`);
     } catch (e) {
       console.error("Ticket PDF failed", e);
       toast(bt("downloadFailed", lang), { kind: "error" });
@@ -180,7 +180,9 @@ export function BookingView({ lang, bookingRef, initial, paymentFailed = false, 
   }
 
   return (
-    <div className="mt-6" ref={ticketEl}>
+    <div className="mt-6">
+      {/* The A4 e-ticket (off screen): what Print ticket prints and Download PDF saves. Confirmed bookings only. */}
+      <ETicket b={b} />
       {paymentReview && b.status !== "CONFIRMED" && <p role="alert" className="mb-4 rounded-xl border border-red-500 bg-red-50 p-4 font-semibold text-red-900">{bt("paymentReview", lang)}</p>}
       {paymentFailed && b.status === "HELD" && <p role="alert" className="mb-4 rounded-xl border border-amber-500 bg-amber-50 p-4 font-semibold text-amber-900">{bt("paymentFailed", lang)}</p>}
 
