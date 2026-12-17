@@ -25,6 +25,34 @@ const handoff = {
 const reopen = { en: "Open WhatsApp again", ur: "واٹس ایپ دوبارہ کھولیں" };
 const printReceipt = { en: "Print a copy of your enquiry", ur: "اپنی انکوائری کی کاپی پرنٹ کریں" };
 
+/**
+ * The form's own messages, in the page's language (the browser's pop-ups would be in the browser's language and
+ * vanish after a moment). Each names its field.
+ */
+const MSG = {
+  fill: { en: (l) => `${l}: please fill this in.`, ur: (l) => `${l}: براہِ کرم یہ خانہ پُر کریں۔` },
+  choose: { en: (l) => `${l}: please choose one.`, ur: (l) => `${l}: براہِ کرم ایک منتخب کریں۔` },
+  email: { en: () => "Enter a valid email, like name@example.com.", ur: () => "درست ای میل لکھیں، جیسے name@example.com۔" },
+  min: { en: (l, n) => `${l}: must be at least ${n}.`, ur: (l, n) => `${l}: کم از کم ${n} ہونا چاہیے۔` },
+  number: { en: (l) => `${l}: enter a number.`, ur: (l) => `${l}: ہندسوں میں لکھیں۔` },
+  length: { en: (l, n) => `${l}: please write at least ${n} characters.`, ur: (l, n) => `${l}: کم از کم ${n} حروف لکھیں۔` },
+};
+/** What is wrong with one field ("" when fine), from its definition and what was typed. */
+function fieldProblem(f, el, lang) {
+  if (!el || f.type === "checkbox" || f.type === "tel") return "";
+  const L = lang === "ur" ? "ur" : "en";
+  const label = String(f.label ?? f.name).replace(/\s*\*\s*$/, "");
+  const v = String(el.value ?? "").trim();
+  if (!v) return f.required ? MSG[f.type === "select" ? "choose" : "fill"][L](label) : "";
+  if (f.type === "email" && el.validity?.typeMismatch) return MSG.email[L]();
+  if (f.type === "number") {
+    if (el.validity?.badInput || Number.isNaN(Number(v))) return MSG.number[L](label);
+    if (f.min !== undefined && Number(v) < Number(f.min)) return MSG.min[L](label, f.min);
+  }
+  if (f.minLength && v.length < f.minLength) return MSG.length[L](label, f.minLength);
+  return "";
+}
+
 /** Terminal ids become town names; everything else is shown as typed. */
 const shown = (f, v, lang) => (f.type === "select" && v ? getTerminal(v).city[lang] : v);
 
@@ -73,15 +101,24 @@ export function EnquiryForm({ lang, kind, fields }) {
   const [state, setState] = useState("idle"); // idle | sending | sent | failed
   const [done, setDone] = useState(null); // { ref, values, at, wa }
   const [triedTel, setTriedTel] = useState(false); // send pressed: phone messages show under their fields
+  const [errs, setErrs] = useState({}); // field name -> its message (after Send)
 
   async function onSubmit(e) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    // A wrong mobile number: the message is under the field; the cursor goes there; nothing is sent.
-    const badTel = fields.find((f) => f.type === "tel" && phoneMessage(String(fd.get(f.name) ?? ""), { required: f.required }));
-    if (badTel) {
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    // Anything missing or wrong: the message is under its field, the cursor goes to the first one, nothing is sent.
+    const found = {};
+    for (const f of fields) {
+      const m = fieldProblem(f, form.elements.namedItem(f.name), lang);
+      if (m) found[f.name] = m;
+    }
+    const isBad = (f) => found[f.name] || (f.type === "tel" && phoneMessage(String(fd.get(f.name) ?? ""), { required: f.required }));
+    const first = fields.find(isBad);
+    setErrs(found);
+    if (first) {
       setTriedTel(true);
-      document.getElementById(`f-${kind}-${badTel.name}`)?.focus();
+      document.getElementById(`f-${kind}-${first.name}`)?.focus();
       return;
     }
     const values = {};
@@ -169,10 +206,12 @@ export function EnquiryForm({ lang, kind, fields }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="card relative grid gap-4 sm:grid-cols-2">
+    // noValidate: the form's own messages (above) instead of the browser's pop-ups. A message clears as its field changes.
+    <form onSubmit={onSubmit} noValidate onChange={(e) => e.target.name && errs[e.target.name] && setErrs((x) => ({ ...x, [e.target.name]: "" }))} className="card relative grid gap-4 sm:grid-cols-2">
       {fields.map((f) => {
         const id = `f-${kind}-${f.name}`;
-        const hintId = f.hint ? `${id}-hint` : undefined;
+        const errId = errs[f.name] ? `${id}-err` : undefined;
+        const hintId = [f.hint ? `${id}-hint` : "", errId ?? ""].filter(Boolean).join(" ") || undefined;
         if (f.type === "checkbox") {
           return (
             <label key={f.name} htmlFor={id} className="flex min-h-12 items-center gap-3 sm:col-span-2">
@@ -188,9 +227,9 @@ export function EnquiryForm({ lang, kind, fields }) {
               {f.required && <span className="text-gold"> *</span>}
             </label>
             {f.type === "textarea" ? (
-              <textarea id={id} name={f.name} rows={f.name === "item" ? 3 : 4} required={f.required} minLength={f.minLength} maxLength={2000} aria-describedby={hintId} className="field" />
+              <textarea id={id} name={f.name} rows={f.name === "item" ? 3 : 4} required={f.required} minLength={f.minLength} maxLength={2000} aria-describedby={hintId} aria-invalid={Boolean(errId)} className="field" />
             ) : f.type === "select" ? (
-              <select id={id} name={f.name} required={f.required} defaultValue="" className="field">
+              <select id={id} name={f.name} required={f.required} defaultValue="" aria-describedby={hintId} aria-invalid={Boolean(errId)} className="field">
                 <option value="">{ui.chooseTerminal[lang]}</option>
                 {f.options?.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
@@ -209,12 +248,14 @@ export function EnquiryForm({ lang, kind, fields }) {
                 step={f.step}
                 defaultValue={f.defaultValue}
                 aria-describedby={hintId}
+                aria-invalid={Boolean(errId)}
                 inputMode={f.type === "tel" ? "tel" : f.type === "number" ? "decimal" : undefined}
                 autoComplete={f.name === "name" ? "name" : f.type === "tel" ? "tel" : f.type === "email" ? "email" : undefined}
                 className="field"
               />
             )}
-            {f.hint && <p id={hintId} className="mt-1 text-xs text-mute">{f.hint}</p>}
+            {f.hint && <p id={`${id}-hint`} className="mt-1 text-xs text-mute">{f.hint}</p>}
+            {errId && <p id={errId} role="alert" className="mt-1 text-sm text-red-700">{errs[f.name]}</p>}
           </div>
         );
       })}

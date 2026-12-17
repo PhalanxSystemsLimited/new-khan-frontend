@@ -14,6 +14,7 @@ import { IS_LIVE } from "../booking/api";
 import { signOut, useSession } from "../booking/auth";
 import { PasswordChecklist, PasswordInput, passwordOk } from "../components/PasswordField";
 import { CnicInput, cnicMessage, PhoneInput, phoneMessage } from "../components/PatternFields";
+import { nameMessage } from "../lib/name";
 import { apiRequest } from "../booking/live/liveApi";
 import { hasAdminPanel, refreshMe } from "../booking/useRole";
 import { href } from "../lib/links";
@@ -122,7 +123,12 @@ export default function Account() {
   async function saveDetails(e) {
     e.preventDefault();
     const f = form;
-    if (f.fullName.trim().length < 2) return setSave({ busy: false, err: t("nameErr") });
+    // The name: says exactly what is wrong (lib/name.js, same rule as the server), under the field.
+    if (nameMessage(f.fullName, { lang })) {
+      setTriedDetails(true);
+      setSave({ busy: false, err: "" });
+      return document.getElementById("acc-name")?.focus();
+    }
     const tel = f.phone.replace(/[\s-]/g, "");
     // A wrong mobile number / CNIC: the message shows under the field and the cursor goes there.
     if (phoneMessage(f.phone, { required: true }) || !PHONE_RE.test(tel)) {
@@ -245,7 +251,17 @@ export default function Account() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label htmlFor="acc-name" className="label">{t("name")}</label>
-                <input id="acc-name" className="field" autoComplete="name" value={form.fullName} onChange={set("fullName")} required />
+                <input
+                  id="acc-name"
+                  className="field"
+                  autoComplete="name"
+                  value={form.fullName}
+                  onChange={set("fullName")}
+                  required
+                  aria-invalid={triedDetails && Boolean(nameMessage(form.fullName, { lang }))}
+                  aria-describedby={triedDetails && nameMessage(form.fullName, { lang }) ? "acc-name-msg" : undefined}
+                />
+                {triedDetails && nameMessage(form.fullName, { lang }) && <p id="acc-name-msg" role="alert" className="mt-1 text-sm text-red-700">{nameMessage(form.fullName, { lang })}</p>}
               </div>
               <div className="sm:col-span-2">
                 <label htmlFor="acc-email" className="label">{t("email")}</label>

@@ -97,8 +97,13 @@ function toApiError(status, body) {
 function makeApiError(status, body) {
   const e = body?.error ?? {};
   const detail = e.details?.[0]?.message;
-  // The field's own message is added unless the main message already says it.
-  const message = detail && !String(e.message ?? "").includes(detail) ? `${e.message}: ${detail}` : e.message || "Something went wrong. Please try again.";
+  // Validation problems: the server's main line is already worded for people (the one problem, or "Please check
+  // 3 fields: ..."), with each field's own message in `details`. Other errors: the field's message is added unless
+  // the main message already says it.
+  const message =
+    e.code === "VALIDATION_ERROR"
+      ? e.message || detail || "Please check the details."
+      : detail && !String(e.message ?? "").includes(detail) ? `${e.message}: ${detail}` : e.message || "Something went wrong. Please try again.";
   // Sign-in / sign-up outcomes the sign-in form reacts to (shows "Verify now").
   if (PASS_THROUGH.includes(e.code)) return new ApiError(e.code, message);
   if (status === 401) return new ApiError("AUTH_REQUIRED", message);
@@ -141,6 +146,8 @@ async function send(path, { method = "GET", body, auth = false, headers = {} } =
       headers: {
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        // The page's language, so the server words its messages in Urdu on the Urdu site (staff panel: English).
+        "Accept-Language": typeof document !== "undefined" && document.documentElement.lang === "ur" ? "ur" : "en",
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,

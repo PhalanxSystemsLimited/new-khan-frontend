@@ -15,6 +15,7 @@
  */
 import { CnicInput, PhoneInput, phoneMessage } from "../../components/PatternFields";
 import { CNIC_MESSAGES, cnicProblem, formatCnic } from "../../lib/cnic";
+import { nameMessage } from "../../lib/name";
 import { useCallback, useEffect, useState } from "react";
 import { adminApi } from "../api";
 import { act, Badge, Btn, ErrorNote, Input, Label, Modal, Page, Section, Select, StatusBadge } from "../ui";
@@ -309,6 +310,9 @@ function SeatDialog({ seat, data, justBooked, onClose, onDone, onBooked, onRefre
   async function book(e) {
     e.preventDefault();
     setTriedRoad(true);
+    // The passenger's name: says exactly what is wrong (lib/name.js, same rule as the server).
+    const nameIssue = nameMessage(f.name, { missing: "Enter the passenger's name." });
+    if (nameIssue) return act(() => Promise.reject(new Error(`Name: ${nameIssue}`)));
     const phoneIssue = phoneMessage(f.phone, { required: true });
     if (phoneIssue) return act(() => Promise.reject(new Error(`Mobile number: ${phoneIssue}`)));
     const cnicIssue = cnicProblem(f.cnic);

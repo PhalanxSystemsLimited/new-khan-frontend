@@ -2,6 +2,7 @@ import { toast } from "../components/Toast";
 import { useEffect, useRef, useState } from "react";
 import { PasswordChecklist, PasswordInput, passwordOk } from "../components/PasswordField";
 import { CnicInput, cnicMessage, PhoneInput, phoneMessage } from "../components/PatternFields";
+import { nameMessage } from "../lib/name";
 import { apiForgotPassword, apiLogin, apiResendConfirmation, apiOtpSend, apiOtpVerify, apiSignup } from "./live/liveApi";
 
 const T = {
@@ -139,6 +140,8 @@ export function AuthDialog({ lang, open, onClose, onSuccess }) {
     if (mode === "signin") return run(async () => { await apiLogin(f.email.trim(), f.password); done(); });
     if (mode === "forgot") return run(async () => { await apiForgotPassword(f.email.trim()); setMsg({ kind: "ok", text: t("resetSent") }); }, "reset");
     if (mode === "signup") {
+      // The name first (top of the form): says exactly what is wrong (lib/name.js, same rule as the server).
+      if (nameMessage(f.name, { lang })) return badField("au-name");
       if (phoneMessage(f.phone, { required: true })) return badField("au-phone");
       // Optional: checked only when something is typed.
       if (cnicMessage(f.cnic)) return badField("au-cnic");
@@ -187,7 +190,17 @@ export function AuthDialog({ lang, open, onClose, onSuccess }) {
           {mode === "signup" && (
             <div>
               <label htmlFor="au-name" className="label">{t("name")}</label>
-              <input id="au-name" className="field" autoComplete="name" value={f.name} onChange={set("name")} required />
+              <input
+                id="au-name"
+                className="field"
+                autoComplete="name"
+                value={f.name}
+                onChange={set("name")}
+                required
+                aria-invalid={tried && Boolean(nameMessage(f.name, { lang }))}
+                aria-describedby={tried && nameMessage(f.name, { lang }) ? "au-name-msg" : undefined}
+              />
+              {tried && nameMessage(f.name, { lang }) && <p id="au-name-msg" role="alert" className="mt-1 text-sm text-red-700">{nameMessage(f.name, { lang })}</p>}
             </div>
           )}
           {mode !== "otp" && (

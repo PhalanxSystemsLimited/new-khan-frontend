@@ -55,10 +55,11 @@ export default function ExtraDepartureForm({ terminalId, onClose, onCreated }) {
 
   const leaves = msOf(v.departureAt);
   const arrives = route?.estDurationMinutes && leaves !== null ? leaves + route.estDurationMinutes * 60_000 : null;
-  const need = (x) => (tried && !x ? "Required." : null);
+  // Each empty field says what it needs.
+  const need = (x, msg) => (tried && !x ? msg : null);
   const problems = {
-    routeId: need(v.routeId),
-    departureAt: need(v.departureAt) ?? (tried && leaves !== null && leaves <= Date.now() ? "Must be in the future." : null),
+    routeId: need(v.routeId, "Choose the route."),
+    departureAt: need(v.departureAt, "Choose the departure date and time.") ?? (tried && leaves !== null && leaves <= Date.now() ? "Must be in the future." : null),
     busType: tried && !v.busType && !v.busId ? (plannedAllowed ? "Choose the seat type, or a bus below." : null) : null,
     busId: tried && !plannedAllowed && !v.busId ? "Choose the bus." : null,
   };

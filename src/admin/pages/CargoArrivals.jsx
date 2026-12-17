@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CnicInput, cnicMessage } from "../../components/PatternFields";
+import { nameMessage } from "../../lib/name";
 import { adminApi } from "../api";
 import {
   act, Badge, Btn, ErrorNote, fmtDT, fmtT, FormError, formError, inFormSave, Input, Label, lastActError, Modal, Page, rs, Section, Select,
@@ -40,7 +41,7 @@ export function HandOverWindow({ parcel: p, onClose }) {
     setCnic("");
   };
   const problems = {
-    collectorName: tried && name.trim().length < 2 ? "Write the name of the person collecting." : null,
+    collectorName: tried ? nameMessage(name, { missing: "Write the name of the person collecting." }) || null : null,
     collectorCnic: tried ? cnicMessage(cnic, { required: true }) || null : null,
     cashReceived: tried && pays && !cash ? `Take ${rs(p.charge)} first, then tick the box.` : null,
   };
@@ -49,7 +50,7 @@ export function HandOverWindow({ parcel: p, onClose }) {
   async function submit(e) {
     e.preventDefault();
     setTried(true);
-    if (name.trim().length < 2 || cnicMessage(cnic, { required: true }) || (pays && !cash)) return;
+    if (nameMessage(name) || cnicMessage(cnic, { required: true }) || (pays && !cash)) return;
     setBusy(true);
     setErr(null);
     let res;

@@ -9,7 +9,8 @@ import { AuthDialog } from "./AuthDialog";
 import { PhoneVerifyDialog } from "./PhoneVerifyDialog";
 import { PhoneInput } from "../components/PatternFields";
 import { CNIC_MESSAGES, cnicProblem, formatCnic } from "../lib/cnic";
-import { formatPhone } from "../lib/phone";
+import { formatPhone, PHONE_MESSAGES, phoneProblem } from "../lib/phone";
+import { nameProblem } from "../lib/name";
 import { ApiError } from "./errors";
 import { bookUrl } from "./hooks";
 import { SeatMap } from "./SeatMap";
@@ -20,25 +21,24 @@ import { bt, seatsN } from "./strings";
 import { fmtDate, fmtTime, pkr } from "./time";
 
 /* ---- client-side validation (helps the customer; the backend re-validates everything) ---- */
-const phoneOk = (v) => /^(?:\+92|0092|92|0)?3\d{9}$/.test(v.replace(/[\s-]/g, ""));
 const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
-// A name may hold letters (any language), spaces, dots, apostrophes and hyphens: the same rule as the server.
-const NAME_CHAR = /[\p{L}\p{M} .'-]/u;
-/** What is wrong with a name, as [message key, values], or null when it is fine. Says which characters to remove. */
+// The shared name rule (lib/name.js, same as the server): says exactly what is wrong. Checkout keeps its own
+// wording for an empty name ("Enter the passenger's full name.").
+const NAME_KEYS = { missing: "errName", short: "errNameShort", digits: "errNameDigits", symbols: "errNameSymbols" };
 function nameIssue(v) {
-  const t = v.trim();
-  if (!t) return ["errName"];
-  const bad = [...new Set([...t].filter((c) => !NAME_CHAR.test(c)))];
-  // The characters are isolated left-to-right, so they read correctly inside an Urdu sentence too.
-  if (bad.length) return [bad.every((c) => /\p{Nd}/u.test(c)) ? "errNameDigits" : "errNameSymbols", { chars: `\u2066${bad.join(" ")}\u2069` }];
-  if (t.length < 2) return ["errNameShort"];
-  return null;
+  const p = nameProblem(v);
+  return p ? [NAME_KEYS[p.key], { chars: p.chars }] : null;
+}
+// The mobile number: the site's shared wording (missing / must start with 03 / must have 11 digits).
+function phoneIssue(v) {
+  const p = phoneProblem(v, { required: true });
+  return p ? [`phone_${p}`] : null;
 }
 
 /** Each passenger field's check: [message key, values] when something is wrong, else null. */
 const checks = {
   name: nameIssue,
-  phone: (v) => (phoneOk(v) ? null : ["errPhone"]),
+  phone: phoneIssue,
 };
 // Gender is not typed in: it comes from the seat (one tap = female, two taps = male).
 // No CNIC per passenger: the booking holder's CNIC (below the passengers) is the one that counts.
@@ -278,7 +278,9 @@ export function SeatsClient({ lang }) {
 
   const errFor = (i, f) => {
     const issue = checks[f](pass[i][f] ?? "");
-    return issue ? bt(issue[0], lang, issue[1]) : "";
+    if (!issue) return "";
+    if (issue[0].startsWith("phone_")) return PHONE_MESSAGES[issue[0].slice(6)][lang === "ur" ? "ur" : "en"];
+    return bt(issue[0], lang, issue[1]);
   };
   const emailErr = emailOk(email) ? "" : bt("errEmail", lang);
   // Required: one CNIC per booking (the holder's; a family travels on one CNIC).

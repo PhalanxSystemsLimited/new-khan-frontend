@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CnicInput, cnicMessage, PhoneInput, phoneMessage } from "../../components/PatternFields";
+import { nameMessage } from "../../lib/name";
 import { adminApi } from "../api";
 import {
   act, Badge, Btn, DeleteBtn, ErrorNote, Filters, fmtDT, formError, FormError, inFormSave, Input, Label, lastActError, Modal, Page, rs, Section, Select, SkeletonDetails, SkeletonTable, Table, useDelete, useForm, useLoad,
@@ -95,14 +96,14 @@ export function BookParcel({ me }) {
   const charge = v.charge === "" ? null : Number(v.charge);
   const lower = calculated !== null && charge !== null && charge < calculated;
 
-  const need = (x, msg = "Required.") => (tried && !String(x ?? "").trim() ? msg : null);
+  const need = (x, msg) => (tried && !String(x ?? "").trim() ? msg : null);
   const problems = {
     fromTerminalId: need(v.fromTerminalId, "Choose the sending terminal."),
     toTerminalId: need(v.toTerminalId, "Choose where it is going."),
-    senderName: need(v.senderName),
+    senderName: tried ? nameMessage(v.senderName, { missing: "Enter the sender's name." }) || null : null,
     senderPhone: tried ? phoneMessage(v.senderPhone, { required: true }) || null : null,
     senderCnic: tried ? cnicMessage(v.senderCnic, { required: true }) || null : null,
-    receiverName: need(v.receiverName),
+    receiverName: tried ? nameMessage(v.receiverName, { missing: "Enter the receiver's name." }) || null : null,
     receiverPhone: tried ? phoneMessage(v.receiverPhone, { required: true }) || null : null,
     receiverCnic: tried ? cnicMessage(v.receiverCnic) || null : null,
     description: need(v.description, "Say what it is (e.g. clothes, medicine, documents)."),
@@ -118,7 +119,7 @@ export function BookParcel({ me }) {
     setTried(true);
     // Same checks as `problems` (which shows them once tried is set).
     const bad =
-      !v.fromTerminalId || !v.toTerminalId || !v.senderName.trim() || !v.receiverName.trim() || !v.description.trim() ||
+      !v.fromTerminalId || !v.toTerminalId || nameMessage(v.senderName) || nameMessage(v.receiverName) || !v.description.trim() ||
       phoneMessage(v.senderPhone, { required: true }) || phoneMessage(v.receiverPhone, { required: true }) ||
       cnicMessage(v.senderCnic, { required: true }) || cnicMessage(v.receiverCnic) ||
       !(Number(v.pieces) >= 1) || !(Number(v.weightKg) > 0) || charge === null || (lower && !v.chargeNote.trim());

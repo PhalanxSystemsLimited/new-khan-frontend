@@ -73,16 +73,17 @@ export default function OneOffTripForm({ routes, buses, drivers, onClose, onCrea
   const turnaround = arrives !== null && backLeaves !== null ? Math.round((backLeaves - arrives) / 60_000) : null;
 
   // Messages shown inside the form (red ones stop the save).
-  const need = (x) => (tried && !x ? "Required." : null);
+  // Each empty field says what it needs.
+  const need = (x, msg) => (tried && !x ? msg : null);
   const problems = {
     routeId: tried ? picked.problem : null, // shown by the RoutePicker itself
-    busId: need(v.busId),
-    departureAt: need(v.departureAt) ?? (tried && leaves !== null && leaves <= Date.now() ? "Must be in the future." : null),
+    busId: need(v.busId, "Choose the bus."),
+    departureAt: need(v.departureAt, "Choose the departure date and time.") ?? (tried && leaves !== null && leaves <= Date.now() ? "Must be in the future." : null),
     returnRouteId: v.withReturn
-      ? (out && !choices.length ? `No active route starts in ${out.destinationCity}. Add one under Routes & stops first.` : need(v.returnRouteId))
+      ? (out && !choices.length ? `No active route starts in ${out.destinationCity}. Add one under Routes & stops first.` : need(v.returnRouteId, "Choose the return route."))
       : null,
     returnDepartureAt: v.withReturn
-      ? (need(v.returnDepartureAt) ??
+      ? (need(v.returnDepartureAt, "Choose the return date and time.") ??
         (turnaround !== null && turnaround < 0 ? `${busName} only reaches ${out.destinationCity} at ${when(arrives)}. The return must leave at or after that time.` : null))
       : null,
   };
