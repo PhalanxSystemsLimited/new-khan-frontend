@@ -341,7 +341,7 @@ export async function checkPromo({ tripId: key, seats, code }) {
   return data;
 }
 
-export async function createBooking({ legs, passengers, contactEmail, holderCnic, promoCode }) {
+export async function createBooking({ legs, passengers, contactEmail, holderCnic, promoCode, termsVersion }) {
   const ids = [];
   let allConfirmed = true; // a promo code covering the whole fare: nothing to pay, the server confirms at once
   try {
@@ -358,6 +358,8 @@ export async function createBooking({ legs, passengers, contactEmail, holderCnic
           ...(holderCnic ? { holderCnic } : {}),
           // The promo code goes on the first bus only: a second booking with the same single-use code would be refused.
           ...(promoCode && ids.length === 0 ? { promoCode } : {}),
+          // The customer ticked "I agree to the Terms and the Privacy policy": the policies' date, kept on the booking.
+          ...(termsVersion ? { termsVersion } : {}),
           passengers: passengers.map((p, i) => ({
             seatId: Number(leg.seats[i]),
             name: p.name,

@@ -15,6 +15,7 @@ import { bookUrl } from "./hooks";
 import { SeatMap } from "./SeatMap";
 import { allowedGenders } from "./seatRules";
 import { isStaffRole, refreshMe, useMe } from "./useRole";
+import { AgreeTerms, termsVersion } from "./AgreeTerms";
 import { bt, seatsN } from "./strings";
 import { fmtDate, fmtTime, pkr } from "./time";
 
@@ -96,6 +97,9 @@ export function SeatsClient({ lang }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false); // "verify your mobile" (only when SMS is set up)
   const summaryRef = useRef(null);
+  // "I agree to the Terms and the Privacy policy" (customers; counter staff do not see it).
+  const [agreed, setAgreed] = useState(false);
+  const agreeRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -321,6 +325,11 @@ export function SeatsClient({ lang }) {
       summaryRef.current?.focus();
       return;
     }
+    if (!staff && !agreed) {
+      setBanner(bt("agreeNeeded", lang));
+      agreeRef.current?.focus();
+      return;
+    }
     if (IS_LIVE && !getSession()) {
       setBanner(bt("signInToBook", lang));
       setAuthOpen(true);
@@ -335,6 +344,7 @@ export function SeatsClient({ lang }) {
         contactEmail: email.trim(),
         holderCnic: formatCnic(holderCnic),
         promoCode: promo?.code, // checked again by the server when the booking is made
+        termsVersion: staff ? undefined : termsVersion(), // kept on the booking with the time
       });
       if (savesToAccount) refreshMe(); // the account now has this CNIC
       toast(bt("toastReserved", lang), { body: bt("toastReservedBody", lang) });
@@ -582,6 +592,8 @@ export function SeatsClient({ lang }) {
           )}
         </section>
       )}
+
+      {!staff && <AgreeTerms ref={agreeRef} lang={lang} checked={agreed} onChange={setAgreed} error={submitted && !agreed ? bt("agreeNeeded", lang) : ""} />}
 
       <aside className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-gold bg-white/97 px-3 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur">
         <div className="container-nk">

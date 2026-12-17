@@ -38,7 +38,7 @@ const LABELS = {
   blurb: "Description", features: "Features", year: "Year", text: "Text", updated: "Last updated (shown on policy pages)", docs: "Policy documents",
   sections: "Sections", kind: "Kind",
   legal: "Registered company (shown in the footer, on policy pages and on tickets)", type: "Type of company", secp: "SECP registration no. (CUIN)",
-  ntn: "NTN (leave empty until the company has one to show)", registeredOffice: "Registered office address",
+  ntn: "NTN (FBR tax registration no.)", strn: "Punjab sales tax no. (PRA; leave empty if not registered)", registeredOffice: "Registered office address",
 };
 const humanize = (k) => LABELS[k] ?? String(k).replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
 

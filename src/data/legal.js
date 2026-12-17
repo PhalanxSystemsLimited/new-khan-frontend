@@ -95,6 +95,10 @@ export let legalDocs = [
      {
       "en": "Send your ticket or consignment number on WhatsApp, call the helpline, email us, or visit any New Khan counter. You will get a written confirmation of the amount being refunded.",
       "ur": "اپنا ٹکٹ نمبر یا کنسائنمنٹ نمبر واٹس ایپ پر بھیجیں، ہیلپ لائن پر کال کریں، ہمیں ای میل کریں، یا نیو خان کے کسی بھی کاؤنٹر پر تشریف لائیں۔ واپس کی جانے والی رقم کی تحریری تصدیق آپ کو دی جائے گی۔"
+     },
+     {
+      "en": "If you are not happy with the answer, ask for it to be reviewed: see \"Complaints and law\" in our Terms and conditions. Our head office replies within 7 working days.",
+      "ur": "اگر آپ جواب سے مطمئن نہیں تو اس کا دوبارہ جائزہ لینے کی درخواست کریں: ہماری شرائط و ضوابط میں \"شکایات اور قانون\" دیکھیں۔ ہمارا ہیڈ آفس 7 کاروباری دنوں کے اندر جواب دیتا ہے۔"
      }
     ]
    },
@@ -263,6 +267,54 @@ export let legalDocs = [
       "ur": "سیٹ پر بیٹھنے والے ہر بچے کے لیے ٹکٹ ضروری ہے۔ 3 سال سے کم عمر کا بچہ جو کسی بڑے کی گود میں سفر کرے، مفت سفر کرتا ہے۔ 12 سال سے کم عمر بچوں کا کسی بڑے کے ساتھ سفر کرنا ضروری ہے۔"
      }
     ]
+   },
+   {
+    "h": {
+     "en": "Seating",
+     "ur": "نشستوں کے اصول"
+    },
+    "list": [
+     {
+      "en": "No seats are reserved for women. Everyone chooses their seats on the seat map.",
+      "ur": "کوئی نشست خواتین کے لیے مخصوص نہیں۔ ہر کوئی سیٹ میپ پر اپنی نشستیں خود منتخب کرتا ہے۔"
+     },
+     {
+      "en": "A man and a woman from different bookings are not seated side by side, that is, in the two seats next to each other on the same side of the aisle. Seats across the aisle are fine.",
+      "ur": "مختلف بکنگز والے مرد اور خاتون کو ساتھ ساتھ نہیں بٹھایا جاتا، یعنی راہداری کی ایک ہی طرف کی دو ملحقہ نشستوں پر۔ راہداری کے آر پار نشستوں میں کوئی حرج نہیں۔"
+     },
+     {
+      "en": "Families and groups booked together in one booking can sit side by side in any arrangement.",
+      "ur": "ایک ہی بکنگ میں ساتھ بُک کیے گئے خاندان اور گروپ کسی بھی ترتیب میں ساتھ ساتھ بیٹھ سکتے ہیں۔"
+     },
+     {
+      "en": "The seat map applies this for you and tells you if a seat cannot be chosen.",
+      "ur": "سیٹ میپ یہ اصول خود لاگو کرتا ہے اور بتا دیتا ہے اگر کوئی نشست منتخب نہیں کی جا سکتی۔"
+     }
+    ]
+   },
+   {
+    "h": {
+     "en": "Passengers who need help",
+     "ur": "مدد کے خواہش مند مسافر"
+    },
+    "list": [
+     {
+      "en": "If you, or someone travelling with you, need help because of a disability, illness, age or pregnancy, tell us when you book or call the helpline before you travel.",
+      "ur": "اگر آپ کو یا آپ کے ساتھ سفر کرنے والے کسی فرد کو معذوری، بیماری، عمر یا حمل کی وجہ سے مدد درکار ہو تو بکنگ کرتے وقت ہمیں بتائیں یا سفر سے پہلے ہیلپ لائن پر کال کریں۔"
+     },
+     {
+      "en": "Our staff help with getting on and off the bus and, where possible, offer a seat near the door.",
+      "ur": "ہمارا عملہ بس میں سوار ہونے اور اترنے میں مدد کرتا ہے اور جہاں ممکن ہو دروازے کے قریب نشست دیتا ہے۔"
+     },
+     {
+      "en": "A companion is welcome to travel with you; they need their own ticket if they take a seat.",
+      "ur": "آپ کے ساتھ کوئی ساتھی سفر کر سکتا ہے؛ اگر وہ نشست لے تو اس کا اپنا ٹکٹ ضروری ہے۔"
+     },
+     {
+      "en": "Wheelchairs, walkers and other mobility aids travel free in the luggage hold. Please tell us about any medicine or equipment you need to keep with you during the journey.",
+      "ur": "وہیل چیئر، واکر اور نقل و حرکت میں مدد دینے والی دیگر اشیاء سامان کے خانے میں مفت جاتی ہیں۔ سفر کے دوران جو دوا یا آلات آپ کو اپنے پاس رکھنے ہوں، براہِ کرم ہمیں ان کے بارے میں بتائیں۔"
+     }
+    ]
    }
   ]
  },
@@ -284,8 +336,8 @@ export let legalDocs = [
     },
     "p": [
      {
-      "en": "New Khan, 55 Lawrence Road, Lahore, Punjab, Pakistan. Helpline 0311 1007555 (daily, 8am to midnight), WhatsApp on the same number, email info@newkhan.pk.",
-      "ur": "نیو خان، 55 لارنس روڈ، لاہور، پنجاب، پاکستان۔ ہیلپ لائن 0311 1007555 (روزانہ، صبح 8 بجے سے رات 12 بجے تک)، اسی نمبر پر واٹس ایپ، ای میل info@newkhan.pk۔"
+      "en": "New Khan is operated by NEW KHAN ROAD RUNNERS (PVT) LTD (SECP registration no. 0010494), which is responsible for the personal information described in this policy. Head office: 55 Lawrence Road, Lahore, Punjab, Pakistan. Helpline 0311 1007555 (daily, 8am to midnight), WhatsApp on the same number, email info@newkhan.pk.",
+      "ur": "نیو خان کو NEW KHAN ROAD RUNNERS (PVT) LTD (ایس ای سی پی رجسٹریشن نمبر 0010494) چلاتی ہے، اور اس پالیسی میں بیان کی گئی ذاتی معلومات کی ذمہ داری اسی کمپنی پر ہے۔ ہیڈ آفس: 55 لارنس روڈ، لاہور، پنجاب، پاکستان۔ ہیلپ لائن 0311 1007555 (روزانہ، صبح 8 بجے سے رات 12 بجے تک)، اسی نمبر پر واٹس ایپ، ای میل info@newkhan.pk۔"
      }
     ]
    },
@@ -296,8 +348,16 @@ export let legalDocs = [
     },
     "list": [
      {
-      "en": "Booking details: passenger names, mobile number, email if you give one, the trips and seats booked, and your CNIC number where the law requires it.",
-      "ur": "بکنگ کی تفصیلات: مسافروں کے نام، موبائل نمبر، ای میل (اگر آپ دیں)، بک کیے گئے سفر اور سیٹیں، اور جہاں قانون کا تقاضا ہو وہاں آپ کا شناختی کارڈ نمبر۔"
+      "en": "Booking details: passenger names, mobile number, email if you give one, and the trips and seats booked.",
+      "ur": "بکنگ کی تفصیلات: مسافروں کے نام، موبائل نمبر، ای میل (اگر آپ دیں)، اور بک کیے گئے سفر اور سیٹیں۔"
+     },
+     {
+      "en": "The CNIC number of the person who makes each booking. It is required for every booking: bus operators keep passenger records for security checks by the police and transport authorities, and we also use it to confirm who you are before a refund. Only part of the number is ever shown on screen.",
+      "ur": "ہر بکنگ کرنے والے شخص کا شناختی کارڈ (CNIC) نمبر۔ یہ ہر بکنگ کے لیے لازمی ہے: بس آپریٹرز پولیس اور ٹرانسپورٹ حکام کی سیکیورٹی جانچ کے لیے مسافروں کا ریکارڈ رکھتے ہیں، اور ریفنڈ سے پہلے آپ کی شناخت کی تصدیق کے لیے بھی ہم اسے استعمال کرتے ہیں۔ اسکرین پر اس نمبر کا صرف کچھ حصہ دکھایا جاتا ہے۔"
+     },
+     {
+      "en": "When you book online: that you agreed to our Terms and conditions and this policy, which version, and when.",
+      "ur": "آن لائن بکنگ پر: یہ کہ آپ نے ہماری شرائط و ضوابط اور اس پالیسی سے اتفاق کیا، کون سے ورژن سے، اور کب۔"
      },
      {
       "en": "Parcel details: sender and receiver names, numbers and CNIC, and the description and weight of the parcel.",
@@ -372,6 +432,22 @@ export let legalDocs = [
      {
       "en": "Government authorities, when the law requires it.",
       "ur": "سرکاری ادارے، جب قانون اس کا تقاضا کرے۔"
+     },
+     {
+      "en": "The companies that host this website and its database (currently Vercel and Supabase). They store and process the information only to run our service, under their own security and confidentiality commitments.",
+      "ur": "وہ کمپنیاں جو یہ ویب سائٹ اور اس کا ڈیٹا بیس چلاتی ہیں (اس وقت Vercel اور Supabase)۔ وہ یہ معلومات صرف ہماری سروس چلانے کے لیے محفوظ اور استعمال کرتی ہیں، اپنی سیکیورٹی اور رازداری کی ذمہ داریوں کے تحت۔"
+     }
+    ]
+   },
+   {
+    "h": {
+     "en": "Where your information is stored",
+     "ur": "آپ کی معلومات کہاں محفوظ ہوتی ہیں"
+    },
+    "p": [
+     {
+      "en": "Our website and booking system run on servers outside Pakistan, provided by the hosting companies named above. Your information reaches them over encrypted connections and is protected there in the same way: access is limited to the people who need it, and it is used only for New Khan's service.",
+      "ur": "ہماری ویب سائٹ اور بکنگ سسٹم پاکستان سے باہر واقع سرورز پر چلتے ہیں، جو اوپر بتائی گئی ہوسٹنگ کمپنیاں فراہم کرتی ہیں۔ آپ کی معلومات محفوظ (انکرپٹڈ) کنکشن کے ذریعے ان تک پہنچتی ہیں اور وہاں بھی اسی طرح محفوظ رہتی ہیں: رسائی صرف ان لوگوں تک محدود ہے جنہیں اس کی ضرورت ہو، اور یہ صرف نیو خان کی سروس کے لیے استعمال ہوتی ہیں۔"
      }
     ]
    },
@@ -384,6 +460,10 @@ export let legalDocs = [
      {
       "en": "Booking and payment records are kept for as long as accounting and tax law requires, usually up to 6 years, then deleted. Access is limited to staff who need it, and this website is served only over secure HTTPS.",
       "ur": "بکنگ اور ادائیگی کا ریکارڈ اس وقت تک رکھا جاتا ہے جب تک حسابات اور ٹیکس کے قانون کا تقاضا ہو، عام طور پر 6 سال تک، اور پھر حذف کر دیا جاتا ہے۔ اس تک رسائی صرف عملے کے انہی افراد کو ہے جنہیں اس کی ضرورت ہو، اور یہ ویب سائٹ صرف محفوظ HTTPS کے ذریعے چلتی ہے۔"
+     },
+     {
+      "en": "If a security problem ever puts your information at risk, we will tell the customers affected and the authorities, as the law requires, as soon as we can.",
+      "ur": "اگر کبھی کسی سیکیورٹی مسئلے سے آپ کی معلومات خطرے میں پڑیں تو ہم قانون کے مطابق متاثرہ صارفین اور متعلقہ حکام کو جلد از جلد مطلع کریں گے۔"
      }
     ]
    },
@@ -410,8 +490,8 @@ export let legalDocs = [
     },
     "p": [
      {
-      "en": "You can ask to see the information we hold about you, have it corrected, or have it deleted where the law allows. Contact us using the details above. We may change this policy; the date at the top shows the latest version.",
-      "ur": "آپ ہم سے اپنے بارے میں محفوظ معلومات دیکھنے، انہیں درست کروانے، یا جہاں قانون اجازت دے وہاں حذف کروانے کی درخواست کر سکتے ہیں۔ اس کے لیے اوپر دی گئی تفصیلات پر ہم سے رابطہ کریں۔ ہم اس پالیسی میں تبدیلی کر سکتے ہیں۔ اوپر درج تاریخ تازہ ترین ورژن ظاہر کرتی ہے۔"
+      "en": "You can ask to see the information we hold about you, have it corrected, or have it deleted where the law allows. To close your account, ask on the helpline or email info@newkhan.pk from the email address on the account: we delete it within 30 days. Booking and payment records are kept for the period tax law requires (usually 6 years), even after the account is closed. We may change this policy; the date at the top shows the latest version.",
+      "ur": "آپ ہم سے اپنے بارے میں محفوظ معلومات دیکھنے، درست کروانے، یا جہاں قانون اجازت دے وہاں حذف کروانے کی درخواست کر سکتے ہیں۔ اپنا اکاؤنٹ بند کروانے کے لیے ہیلپ لائن پر کہیں یا اکاؤنٹ والی ای میل سے info@newkhan.pk پر ای میل کریں: ہم 30 دن کے اندر اسے حذف کر دیتے ہیں۔ بکنگ اور ادائیگی کا ریکارڈ ٹیکس قانون کی مقررہ مدت (عموماً 6 سال) تک رکھا جاتا ہے، چاہے اکاؤنٹ بند ہو جائے۔ ہم اس پالیسی میں تبدیلی کر سکتے ہیں؛ اوپر دی گئی تاریخ تازہ ترین ورژن ظاہر کرتی ہے۔"
      }
     ]
    }
@@ -461,6 +541,38 @@ export let legalDocs = [
      {
       "en": "Please check the names, date, departure and seats before paying. You must be 18 or over to book online.",
       "ur": "ادائیگی سے پہلے براہ کرم نام، تاریخ، روانگی اور سیٹیں چیک کر لیں۔ آن لائن بکنگ کے لیے آپ کی عمر کم از کم 18 سال ہونی چاہیے۔"
+     },
+     {
+      "en": "When you book online you are asked to agree to these terms and our Privacy policy. We keep a record of which version you agreed to and when.",
+      "ur": "آن لائن بکنگ کرتے وقت آپ سے ان شرائط اور ہماری رازداری کی پالیسی سے اتفاق کرنے کو کہا جاتا ہے۔ آپ نے کون سے ورژن سے اور کب اتفاق کیا، اس کا ریکارڈ ہم رکھتے ہیں۔"
+     },
+     {
+      "en": "Your booking details are stored with our hosting providers on servers outside Pakistan, as explained in our Privacy policy.",
+      "ur": "آپ کی بکنگ کی تفصیلات ہمارے ہوسٹنگ فراہم کنندگان کے پاس پاکستان سے باہر واقع سرورز پر محفوظ کی جاتی ہیں، جیسا کہ ہماری رازداری کی پالیسی میں بتایا گیا ہے۔"
+     }
+    ]
+   },
+   {
+    "h": {
+     "en": "Promo codes",
+     "ur": "پرومو کوڈز"
+    },
+    "list": [
+     {
+      "en": "Each promo code has its own conditions: the dates it is valid, the routes, a minimum fare, how many times it can be used in total and by each customer. They are checked when you apply the code and again when you reserve.",
+      "ur": "ہر پرومو کوڈ کی اپنی شرائط ہوتی ہیں: کن تاریخوں میں درست ہے، کن روٹس پر، کم از کم کرایہ، اور کل کتنی بار اور ہر صارف کتنی بار استعمال کر سکتا ہے۔ کوڈ لگاتے وقت اور سیٹیں محفوظ کرتے وقت دوبارہ ان کی جانچ ہوتی ہے۔"
+     },
+     {
+      "en": "One code per booking. On a return journey the code applies to the first bus only.",
+      "ur": "ہر بکنگ پر ایک کوڈ۔ واپسی کے سفر میں کوڈ صرف پہلی بس پر لاگو ہوتا ہے۔"
+     },
+     {
+      "en": "Codes have no cash value and cannot be exchanged for cash. If you cancel, any refund is based on the amount you actually paid.",
+      "ur": "کوڈز کی کوئی نقد قیمت نہیں اور انہیں نقد رقم میں تبدیل نہیں کیا جا سکتا۔ منسوخی کی صورت میں ریفنڈ اسی رقم کی بنیاد پر ہوتا ہے جو آپ نے اصل میں ادا کی۔"
+     },
+     {
+      "en": "New Khan may change or withdraw a code at any time, and may cancel bookings that misuse a code, for example one used against its conditions.",
+      "ur": "نیو خان کسی بھی وقت کوڈ تبدیل یا واپس لے سکتا ہے، اور کوڈ کے غلط استعمال والی بکنگز منسوخ کر سکتا ہے، مثلاً جو کوڈ اس کی شرائط کے خلاف استعمال ہو۔"
      }
     ]
    },
@@ -535,8 +647,8 @@ export let legalDocs = [
     },
     "p": [
      {
-      "en": "Tell us about any problem on the helpline, on WhatsApp or by email, with your ticket number. We reply within 3 working days. These terms are governed by the laws of Pakistan, and the courts of Lahore have jurisdiction.",
-      "ur": "کسی بھی مسئلے کے بارے میں اپنے ٹکٹ نمبر کے ساتھ ہیلپ لائن، واٹس ایپ یا ای میل پر ہمیں بتائیں۔ ہم 3 کاروباری دنوں کے اندر جواب دیتے ہیں۔ یہ شرائط پاکستان کے قوانین کے تابع ہیں، اور ان سے متعلق معاملات لاہور کی عدالتوں کے دائرہ اختیار میں آتے ہیں۔"
+      "en": "Tell us about any problem on the helpline, on WhatsApp or by email, with your ticket number. We reply within 3 working days. If the problem is not solved, email info@newkhan.pk with \"Complaint escalation\" in the subject and your ticket number: our head office reviews it and replies within 7 working days. This does not affect your rights under the Punjab Consumer Protection Act 2005. These terms are governed by the laws of Pakistan, and the courts of Lahore have jurisdiction.",
+      "ur": "کسی بھی مسئلے کے بارے میں اپنے ٹکٹ نمبر کے ساتھ ہیلپ لائن، واٹس ایپ یا ای میل پر ہمیں بتائیں۔ ہم 3 کاروباری دنوں کے اندر جواب دیتے ہیں۔ اگر مسئلہ حل نہ ہو تو ای میل کے عنوان میں \"Complaint escalation\" اور اپنا ٹکٹ نمبر لکھ کر info@newkhan.pk پر ای میل کریں: ہمارا ہیڈ آفس اس کا جائزہ لے کر 7 کاروباری دنوں کے اندر جواب دیتا ہے۔ اس سے پنجاب کنزیومر پروٹیکشن ایکٹ 2005 کے تحت آپ کے حقوق متاثر نہیں ہوتے۔ یہ شرائط پاکستان کے قوانین کے تابع ہیں، اور ان سے متعلق معاملات لاہور کی عدالتوں کے دائرہ اختیار میں آتے ہیں۔"
      }
     ]
    }

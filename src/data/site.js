@@ -14,7 +14,7 @@ export let company = {name:"New Khan",founded:1956,acSince:1983,fleet:{ac:10},he
   // The registered company behind the "New Khan" name: shown in the footer, on the policy pages and on tickets
   // (customers and the payment gateway must be able to see who they are paying). Public company facts only:
   // never directors' CNICs, home addresses or shareholdings.
-  legal:{name:"NEW KHAN ROAD RUNNERS (PVT) LTD",type:{en:"Private limited company",ur:"پرائیویٹ لمیٹڈ کمپنی"},secp:"0010494",ntn:"",registeredOffice:{en:"C-I, LDA Flats, Lawrence Road, Lahore, Punjab, Pakistan",ur:"سی-ون، ایل ڈی اے فلیٹس، لارنس روڈ، لاہور، پنجاب، پاکستان"}}};
+  legal:{name:"NEW KHAN ROAD RUNNERS (PVT) LTD",type:{en:"Private limited company",ur:"پرائیویٹ لمیٹڈ کمپنی"},secp:"0010494",ntn:"1353215",strn:"",registeredOffice:{en:"C-I, LDA Flats, Lawrence Road, Lahore, Punjab, Pakistan",ur:"سی-ون، ایل ڈی اے فلیٹس، لارنس روڈ، لاہور، پنجاب، پاکستان"}}};
 
 export const lahore = {id:"lahore",name:{en:"Lahore",ur:"لاہور"}};
 export const multan = {id:"multan",name:{en:"Multan",ur:"ملتان"}};
@@ -135,13 +135,16 @@ export function officeAddress(lang, { region = false } = {}) {
 /** The company's legal details, whatever an older saved "Contact details" section holds (it may have none). */
 export const legalInfo = () => ({ ...siteBuiltIn.company.legal, ...(company.legal ?? {}) });
 
-/** One line for the footer and the ticket: "New Khan is operated by NEW KHAN ROAD RUNNERS (PVT) LTD, SECP registration no. 0010494." */
+/**
+ * One line for the footer and the ticket: "New Khan is operated by NEW KHAN ROAD RUNNERS (PVT) LTD, SECP registration
+ * no. 0010494, NTN 1353215." The tax numbers (FBR NTN, Punjab sales-tax no.) appear only once they are filled in.
+ */
 export function legalLine(lang) {
   const l = legalInfo();
   if (!l.name) return "";
   return lang === "ur"
-    ? `نیو خان کو ${l.name} چلاتی ہے${l.secp ? `، ایس ای سی پی رجسٹریشن نمبر ${l.secp}` : ""}۔`
-    : `New Khan is operated by ${l.name}${l.secp ? `, SECP registration no. ${l.secp}` : ""}.`;
+    ? `نیو خان کو ${l.name} چلاتی ہے${l.secp ? `، ایس ای سی پی رجسٹریشن نمبر ${l.secp}` : ""}${l.ntn ? `، این ٹی این ${l.ntn}` : ""}${l.strn ? `، سیلز ٹیکس نمبر ${l.strn}` : ""}۔`
+    : `New Khan is operated by ${l.name}${l.secp ? `, SECP registration no. ${l.secp}` : ""}${l.ntn ? `, NTN ${l.ntn}` : ""}${l.strn ? `, sales tax no. ${l.strn}` : ""}.`;
 }
 
 /* ------------------------------------------------------------------ admin-edited content */

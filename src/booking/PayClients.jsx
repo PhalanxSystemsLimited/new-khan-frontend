@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { completeMockPayment, getBooking, getPaymentMethods, goToGateway, IS_LIVE, startPayment } from "./api";
 import { AuthDialog } from "./AuthDialog";
 import { Countdown } from "./BookingView";
+import { PayAgreeNote } from "./AgreeTerms";
 import { ApiError } from "./errors";
 import { bookUrl } from "./hooks";
 import { bt } from "./strings";
@@ -150,6 +151,7 @@ export function PayClient({ lang }) {
       <button type="button" disabled={busy || !available?.length} onClick={pay} className="btn btn-gold btn-shine mt-6 w-full text-lg disabled:opacity-50 sm:w-auto">
         {busy ? bt("processing", lang) : bt("payAmount", lang, { amount: pkr(b.total) })}
       </button>
+      {!staff && <PayAgreeNote lang={lang} />}
       {IS_LIVE && staff && (
         <div className="mt-6 rounded-2xl border-2 border-dashed border-black bg-white p-4">
           <p className="text-sm font-semibold text-black">Staff only: counter sale</p>
