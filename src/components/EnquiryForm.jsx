@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "./Toast";
 import { PhoneInput, phoneMessage } from "./PatternFields";
+import { SearchSelect } from "./pickers";
 import { company, getTerminal } from "../data/site";
 import { ui } from "../lib/i18n";
 import { whatsappLink } from "../lib/links";
@@ -51,6 +52,39 @@ function fieldProblem(f, el, lang) {
   }
   if (f.minLength && v.length < f.minLength) return MSG.length[L](label, f.minLength);
   return "";
+}
+
+/**
+ * A terminal choice that can be scrolled or searched (a town's English or Urdu name finds it). A hidden <select>
+ * carries the field's name and value, so the form reads it like any other field.
+ */
+function EnquirySelect({ id, f, lang, hintId, invalid, onPicked }) {
+  const [value, setValue] = useState("");
+  const names = (v) => {
+    const t = v ? getTerminal(v) : null;
+    return t ? [t.city?.en, t.city?.ur, t.name?.en, t.name?.ur].filter(Boolean) : [];
+  };
+  return (
+    <span className="relative block">
+      <SearchSelect
+        id={id}
+        label={String(f.label)}
+        value={value}
+        onChange={(v) => { setValue(v); onPicked(); }}
+        options={(f.options ?? []).map((o) => ({ value: o.value, label: o.label, texts: names(o.value) }))}
+        lang={lang}
+        placeholder={ui.chooseTerminal[lang]}
+        error={invalid}
+        describedBy={hintId}
+      />
+      <select tabIndex={-1} aria-hidden="true" name={f.name} value={value} onChange={() => {}} className="pointer-events-none absolute bottom-0 left-1/2 h-px w-px opacity-0">
+        <option value="">{ui.chooseTerminal[lang]}</option>
+        {f.options?.map((o) => (
+          <option key={o.value} value={o.value}>{o.label}</option>
+        ))}
+      </select>
+    </span>
+  );
 }
 
 /** Terminal ids become town names; everything else is shown as typed. */
@@ -229,12 +263,7 @@ export function EnquiryForm({ lang, kind, fields }) {
             {f.type === "textarea" ? (
               <textarea id={id} name={f.name} rows={f.name === "item" ? 3 : 4} required={f.required} minLength={f.minLength} maxLength={2000} aria-describedby={hintId} aria-invalid={Boolean(errId)} className="field" />
             ) : f.type === "select" ? (
-              <select id={id} name={f.name} required={f.required} defaultValue="" aria-describedby={hintId} aria-invalid={Boolean(errId)} className="field">
-                <option value="">{ui.chooseTerminal[lang]}</option>
-                {f.options?.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+              <EnquirySelect id={id} f={f} lang={lang} hintId={hintId} invalid={Boolean(errId)} onPicked={() => errs[f.name] && setErrs((x) => ({ ...x, [f.name]: "" }))} />
             ) : f.type === "tel" ? (
               <PhoneInput id={id} name={f.name} className="field" lang={lang} required={f.required} showErrors={triedTel} describedBy={hintId} />
             ) : (

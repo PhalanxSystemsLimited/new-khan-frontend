@@ -1,6 +1,8 @@
 import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { addDaysPKT, todayPKT } from "../booking/time";
+import { company } from "../data/site";
+import { filterItems, highlightParts } from "../lib/search";
 
 /* ------------------------------------------------------------------ */
 /* Shared popover: portal + fixed position, so no parent can clip it   */
@@ -51,6 +53,8 @@ function Popover({ open, onClose, anchorRef, width, children, label }) {
 
   if (!open) return null;
   const sheet = pos?.sheet ?? false;
+  // Inside an open <dialog> (admin forms), the list must be inside it too: the rest of the page sits behind it.
+  const host = anchorRef.current?.closest("dialog[open]") ?? document.body;
   return createPortal(
     <>
       {sheet && <div aria-hidden className="fixed inset-0 z-[60] bg-black/45" />}
@@ -65,7 +69,7 @@ function Popover({ open, onClose, anchorRef, width, children, label }) {
         {children}
       </div>
     </>,
-    document.body,
+    host,
   );
 }
 
@@ -88,36 +92,78 @@ const useMergedRef = (ref) => {
 };
 
 /* ------------------------------------------------------------------ */
-/* City picker (select-only combobox: button + listbox)                */
+/* Searchable dropdown: scroll the list, or type to filter it          */
 /* ------------------------------------------------------------------ */
 
-export const CityPicker = forwardRef(function CityPicker({ id, label, value, onChange, options, lang, placeholder, disabledId, error = false, describedBy }, ref) {
+const S = {
+  search: { en: "Type to search…", ur: "تلاش کے لیے لکھیں…" },
+  none: { en: (q) => `Nothing found for "${q}".`, ur: (q) => `"${q}" کے لیے کچھ نہیں ملا۔` },
+  count: { en: (n) => `${n} ${n === 1 ? "result" : "results"}`, ur: (n) => `${n} نتائج` },
+};
+// Phones and tablets: the keyboard is not opened by itself (it would cover the list); tapping the box opens it.
+const touchFirst = () => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+
+/**
+ * A dropdown whose open list can be scrolled, or narrowed by typing (lib/search.js: starts with, then a word
+ * starts with, then contains). Used by the city boxes, the enquiry forms and every long admin dropdown.
+ *
+ * options: [{ value, label, texts?: [other names it may be found by], disabled?, badge?: node }]
+ * onChange(value) with the option's own value. `trigger(selected)` draws the closed box's content.
+ */
+export const SearchSelect = forwardRef(function SearchSelect(
+  { id, label, value, onChange, options, lang = "en", placeholder = "", error = false, describedBy, disabled = false, trigger, triggerClassName, emptyText, ariaLabel },
+  ref,
+) {
   const [own, setRefs] = useMergedRef(ref);
+  const L = lang === "ur" ? "ur" : "en";
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(null); // the highlighted option's value
+  const input = useRef(null);
+  const list = useRef(null);
   const listId = useId();
-  const typed = useRef({ s: "", t: 0 });
-  const enabled = useMemo(() => options.map((o, i) => ({ o, i })).filter((x) => x.o.id !== disabledId), [options, disabledId]);
-  const selected = options.find((o) => o.id === value);
+  const optId = (v) => `${listId}-${String(v).replace(/[^\w-]/g, "_")}`;
+  const same = (a, b) => String(a ?? "") === String(b ?? "");
+  const selected = options.find((o) => same(o.value, value));
+  const shown = useMemo(() => filterItems(options, query, (o) => [o.label, ...(o.texts ?? [])]), [options, query]);
+  const usable = shown.filter((o) => !o.disabled);
 
   const openList = () => {
-    const i = options.findIndex((o) => o.id === value);
-    setActive(i >= 0 ? i : (enabled[0]?.i ?? 0));
+    if (disabled) return;
+    setQuery("");
+    setActive(selected && !selected.disabled ? selected.value : (options.find((o) => !o.disabled)?.value ?? null));
     setOpen(true);
   };
   const close = useCallback(() => setOpen(false), []);
-  const pick = (i) => {
-    const o = options[i];
-    if (!o || o.id === disabledId) return;
-    onChange(o.id);
+  const pick = (o) => {
+    if (!o || o.disabled) return;
+    onChange(o.value);
     setOpen(false);
     own.current?.focus();
   };
-  const move = (dir) => {
-    const pos = enabled.findIndex((x) => x.i === active);
-    const next = enabled[Math.max(0, Math.min(enabled.length - 1, pos + dir))];
-    if (next) setActive(next.i);
+  // Typing: the best match is highlighted, so Enter picks it.
+  const type = (q) => {
+    setQuery(q);
+    const first = filterItems(options, q, (o) => [o.label, ...(o.texts ?? [])]).find((o) => !o.disabled);
+    setActive(first ? first.value : null);
   };
+  const move = (dir) => {
+    if (!usable.length) return;
+    const at = usable.findIndex((o) => same(o.value, active));
+    const next = usable[Math.max(0, Math.min(usable.length - 1, at < 0 ? 0 : at + dir))];
+    setActive(next.value);
+  };
+
+  // Desktop: the cursor goes into the search box. Touch screens: it stays on the box until it is tapped.
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => (touchFirst() ? null : input.current?.focus()), 0);
+    return () => clearTimeout(t);
+  }, [open]);
+  // The highlighted option stays in view while moving with the arrow keys.
+  useEffect(() => {
+    if (open && active !== null) document.getElementById(optId(active))?.scrollIntoView({ block: "nearest" });
+  }, [open, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function onKey(e) {
     if (!open) {
@@ -130,23 +176,34 @@ export const CityPicker = forwardRef(function CityPicker({ id, label, value, onC
     switch (e.key) {
       case "ArrowDown": e.preventDefault(); move(1); break;
       case "ArrowUp": e.preventDefault(); move(-1); break;
-      case "Home": e.preventDefault(); setActive(enabled[0]?.i ?? 0); break;
-      case "End": e.preventDefault(); setActive(enabled[enabled.length - 1]?.i ?? 0); break;
-      case "Enter":
-      case " ": e.preventDefault(); pick(active); break;
-      case "Escape": e.preventDefault(); close(); break;
+      case "Home": if (e.target !== input.current) { e.preventDefault(); setActive(usable[0]?.value ?? null); } break;
+      case "End": if (e.target !== input.current) { e.preventDefault(); setActive(usable.at(-1)?.value ?? null); } break;
+      case "Enter": e.preventDefault(); pick(shown.find((o) => same(o.value, active))); break;
+      case "Escape":
+        // Only this list: never the form window around it. A search is cleared first, then the list closes.
+        e.preventDefault();
+        e.stopPropagation();
+        if (query) type("");
+        else {
+          close();
+          own.current?.focus();
+        }
+        break;
       case "Tab": close(); break;
       default:
-        if (e.key.length === 1) {
-          // type-ahead: jump to the next city starting with what was typed
-          const now = Date.now();
-          typed.current.s = now - typed.current.t > 700 ? e.key.toLowerCase() : typed.current.s + e.key.toLowerCase();
-          typed.current.t = now;
-          const hit = enabled.find((x) => x.o.name[lang].toLowerCase().startsWith(typed.current.s));
-          if (hit) setActive(hit.i);
+        // Typing on the closed box's button (touch screens): the letters go into the search box.
+        if (e.target !== input.current && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          type(query + e.key);
+          input.current?.focus();
         }
     }
   }
+
+  const bold = (text) => {
+    const parts = highlightParts(text, query);
+    return parts ? <>{parts[0]}<b className="font-extrabold">{parts[1]}</b>{parts[2]}</> : text;
+  };
 
   return (
     <>
@@ -154,51 +211,118 @@ export const CityPicker = forwardRef(function CityPicker({ id, label, value, onC
         ref={setRefs}
         id={id}
         type="button"
-        role="combobox"
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        aria-activedescendant={open ? `${listId}-${options[active]?.id}` : undefined}
-        aria-label={`${label}: ${selected ? selected.name[lang] : placeholder}`}
+        aria-label={ariaLabel ?? `${label}: ${selected ? selected.label : placeholder}`}
         aria-invalid={error || undefined}
         aria-describedby={describedBy}
         onClick={() => (open ? close() : openList())}
         onKeyDown={onKey}
-        className={triggerCls(error)}
+        className={triggerClassName ?? triggerCls(error)}
       >
-        <span className={`flex min-w-0 items-center gap-2 ${selected ? "font-semibold text-black" : "text-mute"}`}>
-          <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="shrink-0 text-gold-light"><path d="M12 21s6-5.6 6-10.5a6 6 0 1 0-12 0C6 15.4 12 21 12 21Zm0-8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" /></svg>
-          <span className="truncate">{selected ? selected.name[lang] : placeholder}</span>
-        </span>
-        <span className="shrink-0 text-mute"><Chevron /></span>
+        {trigger ? trigger(selected) : (
+          <>
+            <span className={`min-w-0 truncate ${selected ? "text-black" : "text-mute"}`}>{selected ? selected.label : placeholder}</span>
+            <span className="shrink-0 text-mute"><Chevron /></span>
+          </>
+        )}
       </button>
       <Popover open={open} onClose={close} anchorRef={own} width="anchor" label={label}>
-        <ul id={listId} role="listbox" aria-label={label} className="max-h-72 overflow-auto">
-          {options.map((o, i) => {
-            const dis = o.id === disabledId;
-            const on = o.id === value;
+        <input
+          ref={input}
+          type="search"
+          role="combobox"
+          aria-label={`${label}: ${S.search[L]}`}
+          aria-expanded="true"
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={active !== null && shown.some((o) => same(o.value, active)) ? optId(active) : undefined}
+          placeholder={S.search[L]}
+          autoComplete="off"
+          spellCheck={false}
+          value={query}
+          onChange={(e) => type(e.target.value)}
+          onKeyDown={onKey}
+          className="field mb-2 w-full !min-h-11 !py-2"
+        />
+        {/* Screen readers hear how many are left as the list narrows. */}
+        <p className="sr-only" role="status">{query ? S.count[L](usable.length) : ""}</p>
+        <ul ref={list} id={listId} role="listbox" aria-label={label} className="max-h-72 overflow-auto overscroll-contain">
+          {shown.map((o) => {
+            const on = same(o.value, value);
+            const hot = same(o.value, active) && !o.disabled;
             return (
               <li
-                key={o.id}
-                id={`${listId}-${o.id}`}
+                key={String(o.value)}
+                id={optId(o.value)}
                 role="option"
                 aria-selected={on}
-                aria-disabled={dis || undefined}
-                onPointerMove={() => !dis && setActive(i)}
-                onClick={() => pick(i)}
-                className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 ${dis ? "cursor-not-allowed opacity-40" : ""} ${active === i && !dis ? "bg-gold/25" : ""} ${on ? "font-bold" : ""}`}
+                aria-disabled={o.disabled || undefined}
+                onPointerMove={() => !o.disabled && setActive(o.value)}
+                onClick={() => pick(o)}
+                className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 ${o.disabled ? "cursor-not-allowed opacity-40" : ""} ${hot ? "bg-gold/25" : ""} ${on ? "font-bold" : ""}`}
               >
-                <span>
-                  {o.name[lang]}
-                  {o.name.en === "Lahore" && <span className="ms-2 rounded bg-black px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gold-bright">{lang === "ur" ? "ہیڈ آفس" : "Head office"}</span>}
+                <span className="min-w-0">
+                  {bold(o.label)}
+                  {o.badge}
                 </span>
                 {on && <span aria-hidden className="text-gold-light">✓</span>}
               </li>
             );
           })}
         </ul>
+        {query && shown.length === 0 && (
+          <p className="px-3 py-3 text-sm text-mute">{emptyText ? emptyText(query) : S.none[L](query)}</p>
+        )}
       </Popover>
     </>
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* City picker: From / To on every public page                         */
+/* ------------------------------------------------------------------ */
+
+const CITY_NONE = {
+  en: (q, tel) => `No city found for "${q}". Call ${tel} to ask about other towns.`,
+  ur: (q, tel) => `"${q}" نام کا کوئی شہر نہیں ملا۔ دوسرے شہروں کے بارے میں پوچھنے کے لیے ${tel} پر کال کریں۔`,
+};
+
+export const CityPicker = forwardRef(function CityPicker({ id, label, value, onChange, options, lang, placeholder, disabledId, error = false, describedBy }, ref) {
+  const L = lang === "ur" ? "ur" : "en";
+  // Found by its English and its Urdu name, whichever language the page is in.
+  const items = options.map((o) => ({
+    value: o.id,
+    label: o.name[lang],
+    texts: [o.name.en, o.name.ur].filter(Boolean),
+    disabled: o.id === disabledId, // the city chosen in the other box
+    badge: o.name.en === "Lahore" ? <span className="ms-2 rounded bg-black px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gold-bright">{lang === "ur" ? "ہیڈ آفس" : "Head office"}</span> : null,
+  }));
+  return (
+    <SearchSelect
+      ref={ref}
+      id={id}
+      label={label}
+      value={value}
+      onChange={onChange}
+      options={items}
+      lang={lang}
+      placeholder={placeholder}
+      error={error}
+      describedBy={describedBy}
+      emptyText={(q) => CITY_NONE[L](q, company.helpline)}
+      trigger={(selected) => (
+        <>
+          <span className={`flex min-w-0 items-center gap-2 ${selected ? "font-semibold text-black" : "text-mute"}`}>
+            <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="shrink-0 text-gold-light"><path d="M12 21s6-5.6 6-10.5a6 6 0 1 0-12 0C6 15.4 12 21 12 21Zm0-8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" /></svg>
+            <span className="truncate">{selected ? selected.label : placeholder}</span>
+          </span>
+          <span className="shrink-0 text-mute"><Chevron /></span>
+        </>
+      )}
+    />
   );
 });
 

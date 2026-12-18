@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { adminApi } from "../api";
-import { act, Badge, Btn, DeleteBtn, ErrorNote, fmtD, fmtT, Modal, Page, Section, StatusBadge, Table, useDelete, useForm, useLoad } from "../ui";
+import { act, Badge, Btn, DeleteBtn, ErrorNote, fmtD, fmtT, Modal, Page, Section, Select, StatusBadge, Table, useDelete, useForm, useLoad } from "../ui";
 
 /** What every Delete window here says: a record that was used is kept, for its history. */
 const ONLY_UNUSED = 'Only possible while nothing uses it (no trips, bookings or reports). If it has been used you will be told what uses it: untick "Active" in Edit instead.';
@@ -88,10 +88,14 @@ function ReplaceBus({ bus, u, buses, movable, result, setResult, onReplaced }) {
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <label className="grid gap-1">
               <span className="text-xs font-bold uppercase tracking-wide text-neutral-600">New bus</span>
-              <select value={to} onChange={(e) => { setTo(e.target.value); setAsking(false); }} className="rounded-xl border-2 border-black bg-white px-3 py-2 text-sm" aria-label="New bus">
-                <option value="">— choose —</option>
-                {choices.map((b) => <option key={b.id} value={b.id}>{b.registrationNo}</option>)}
-              </select>
+              {/* Searchable once the fleet is long (type part of the number plate) */}
+              <Select
+                value={to}
+                onChange={(e) => { setTo(e.target.value); setAsking(false); }}
+                className="min-w-48"
+                aria-label="New bus"
+                options={[{ value: "", label: "— choose —" }, ...choices.map((b) => ({ value: b.id, label: b.registrationNo }))]}
+              />
             </label>
             {u.schedules.length > 0 && (
               <label className="flex items-center gap-2 pb-2">

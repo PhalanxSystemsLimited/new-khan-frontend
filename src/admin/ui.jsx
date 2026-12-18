@@ -7,6 +7,7 @@ import { toast } from "../components/Toast";
 import { getSession } from "../booking/auth";
 import { getCached, loadCacheGeneration, refreshStarted, setCached } from "../lib/loadCache";
 import { CnicInput, cnicMessage, PhoneInput, phoneMessage } from "../components/PatternFields";
+import { SearchSelect } from "../components/pickers";
 
 /* ------------------------------------------------------------------ browser tab title */
 
@@ -469,13 +470,67 @@ export const DeleteBtn = (p) => <Btn small kind="danger" {...p}>Delete</Btn>;
 const inputCls = "w-full rounded-xl border-2 border-black bg-white px-3 py-2 text-sm text-black";
 export const Label = ({ children, htmlFor }) => <label htmlFor={htmlFor} className="mb-1 block text-xs font-bold uppercase tracking-wide text-neutral-600">{children}</label>;
 export const Input = (p) => <input {...p} className={`${inputCls} ${p.className ?? ""}`} />;
-export const Select = ({ options, ...p }) => (
+const NativeSelect = ({ options, ...p }) => (
   <select {...p} className={`${inputCls} ${p.className ?? ""}`}>
     {options.map((o) => (
       <option key={String(o.value)} value={o.value}>{o.label}</option>
     ))}
   </select>
 );
+
+/** Dropdowns with this many choices or more can be searched by typing (and still scrolled); shorter ones stay plain. */
+const SEARCH_FROM = 8;
+
+/**
+ * Every admin dropdown. A long one opens a list that can be scrolled or narrowed by typing ("DI Khan" finds
+ * "New Khan DI Khan Terminal"): same props and same onChange(event) as a plain <select>, so forms need no change.
+ * A hidden real <select> keeps the field's name and value, so a required one still stops an empty save with the
+ * browser's own message, and reading the form still works.
+ */
+export function Select({ options, ...p }) {
+  const hidden = useRef(null);
+  const button = useRef(null);
+  if (options.length < SEARCH_FROM || p.multiple) return <NativeSelect options={options} {...p} />;
+  const { id, name, value, onChange, required, disabled, className, ...rest } = p;
+  const change = (v) => {
+    const target = { value: String(v ?? ""), name };
+    onChange?.({ target, currentTarget: target });
+  };
+  return (
+    <span className={`relative block ${className?.includes("w-auto") ? "w-auto" : "w-full"}`}>
+      <SearchSelect
+        ref={button}
+        id={id}
+        label={rest["aria-label"] ?? "Choose"}
+        ariaLabel={rest["aria-label"]}
+        value={value}
+        onChange={change}
+        options={options.map((o) => ({ value: o.value, label: String(o.label ?? o.value), disabled: o.disabled }))}
+        placeholder={options.find((o) => String(o.value) === "")?.label ?? "— choose —"}
+        error={rest["aria-invalid"] === true || rest["aria-invalid"] === "true"}
+        describedBy={rest["aria-describedby"]}
+        disabled={disabled}
+        triggerClassName={`${inputCls} flex items-center justify-between gap-2 text-start ${className ?? ""}`}
+      />
+      <select
+        ref={hidden}
+        tabIndex={-1}
+        aria-hidden="true"
+        name={name}
+        required={required}
+        disabled={disabled}
+        value={value ?? ""}
+        onChange={() => {}}
+        onFocus={() => button.current?.focus()}
+        className="pointer-events-none absolute bottom-0 left-1/2 h-px w-px opacity-0"
+      >
+        {options.map((o) => (
+          <option key={String(o.value)} value={o.value}>{o.label}</option>
+        ))}
+      </select>
+    </span>
+  );
+}
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
